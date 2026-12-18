@@ -206,7 +206,9 @@ export function RoomPanel({
       setTranscript(mergeRoomMessages(inputs));
       setTranscriptNote(
         failures.length > 0
-          ? `Could not read ${failures.join("; ")}. Showing only what could be read, plus this room's routed messages.`
+          ? inputs.length === 0
+            ? `Could not read ${failures.join("; ")}. Showing this room's routed messages instead.`
+            : `Could not read ${failures.join("; ")}. Some participants are missing from the transcript.`
           : null,
       );
     })();
