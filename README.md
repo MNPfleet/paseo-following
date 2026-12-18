@@ -71,19 +71,24 @@ surfacing, the real SDK wiring in `server/entry.ts`, and the routing log.
 
 ## Trying it locally
 
-From the Paseo plugin docs (local plugin development):
+Install this checkout into your Paseo daemon (the install source must be an
+absolute path):
 
 ```bash
-paseo plugin dev /path/to/this/checkout
+paseo plugin install /absolute/path/to/this/checkout
 ```
 
-`plugin dev` runs the plugin from this checkout in a development daemon without
-installing it into your main Paseo configuration. Open an agent composer in a
-workspace that has at least one other agent, then type:
+Open an agent composer in a workspace that has at least one other agent, then
+type:
 
 ```
-/to <other-agent-title> <message>
+/to <alias> <message>
 ```
+
+The alias is a single token, matched case-insensitively and exactly against the
+target agent's title or its `alias` / `name` label. An agent with a multi-word
+title (for example `Code Reviewer`) is only reachable if it also has a one-token
+label such as `alias=reviewer`; give it a short alias label first.
 
 The current agent's timeline shows a routing receipt. Inspect the durable log at:
 
@@ -93,13 +98,24 @@ tail -n 20 "$PASEO_HOME/plugin-data/to-router/routing-records.jsonl"
 
 (`PASEO_HOME` defaults to `~/.paseo`.)
 
+To stop using it, disable it (keeps the configuration) or remove it entirely:
+
+```bash
+paseo plugin disable to-router
+paseo plugin remove to-router
+```
+
+Re-enable a disabled plugin with `paseo plugin enable to-router`. After changing
+this checkout, reload the installed plugin with `paseo plugin reload to-router`.
+
 ## Troubleshooting
 
 - **"queue unsupported by host" / update-host error** — older Paseo hosts reject
   `{ activeTurnBehavior: "queue" }`. Update Paseo; the plugin intentionally does
   not fall back to interrupting sends.
-- **Alias not found** — the alias must match the target agent's title (or its
-  `alias` / `name` label) exactly, ignoring case. Subagents are included in the
+- **Alias not found** — the alias is one token and must match the target agent's
+  title (or its `alias` / `name` label) exactly, ignoring case. A multi-word title
+  needs a one-token alias label to be reachable. Subagents are included in the
   lookup; archived agents are detected and reported separately.
 - **Receipt doesn't open the target** — the link uses
   `paseo://h/<serverId>/agent/<agentId>`; the target agent is on the same host
