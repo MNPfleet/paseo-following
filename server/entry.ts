@@ -2,11 +2,13 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { PluginTimelineItem } from "@getpaseo/plugin";
 import { routeRpc } from "../shared/contracts";
 import { RECEIPT_KIND, RECEIPT_VERSION, type ReceiptData } from "../shared/receipt";
+import { pickerSettings } from "../shared/settings";
 import { toAliasAgents } from "../shared/resolve";
 import { handleRoute } from "./route";
 import { appendRoutingRecord, resolveRoutingLogPath } from "./store";
 
 export function contribute(server: PluginServerContext) {
+  server.registerSettings(pickerSettings);
   const logPath = resolveRoutingLogPath();
   server.handle(routeRpc, async (input, { paseo }) => {
     return handleRoute(input, {

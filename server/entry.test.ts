@@ -16,13 +16,22 @@ test("entry wires the real SDK list/send/timeline calls into the route handler",
   process.env.PASEO_HOME = dir;
   try {
     const captured: { handler?: Handler } = {};
+    const registeredSettings: Array<{ id: string }> = [];
     const server = {
       handle: (_contract: unknown, handler: Handler) => {
         captured.handler = handler;
       },
+      registerSettings: (definition: { id: string }) => {
+        registeredSettings.push(definition);
+        return {
+          read: async () => ({ status: "ready", revision: "r1", values: {} }),
+          subscribe: () => () => {},
+        };
+      },
     } as unknown as PluginServerContext;
     contribute(server);
     assert.ok(captured.handler);
+    assert.equal(registeredSettings[0]?.id, "to-router-picker");
 
     const listCalls: unknown[] = [];
     const workspaceListCalls: unknown[] = [];

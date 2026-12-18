@@ -2,17 +2,25 @@
 
 Routing and room surfaces for Paseo agents.
 
-## Milestone 1: `/to <alias> <message>`
+## Milestone 1: `/to [<alias>] <message>`
 
 An explicit one-shot slash command that hands a message to another agent:
 
 - **Explicit routing** — nothing listens to `@mentions` or rewrites normal chat.
   Only `/to` runs plugin code; Paseo never sends the command text to the current agent.
-- **Target picker** — a composer pill (`To: <target>`) opens a searchable agent
-  list: agents of the current workspace first, then agents of other workspaces,
-  each row showing name, status, workspace, and whether it is in this workspace.
-  Selecting sets the target, so `/to <message>` routes without an alias; the pill
-  shows the resolved target and can clear it.
+- **Target picker** — a composer pill (`To: <target>`) opens a keyboard-first
+  picker. By default it lists only non-closed agents in this workspace (archived
+  excluded). An explicit **Include all workspaces** toggle adds agents from other
+  workspaces, each labeled with its workspace name. Rows are deduplicated by
+  agent name: the most recently active seat (`lastUserMessageAt`) represents the
+  group, showing the seat count, a relative recency such as `2h ago`, and the
+  workspace; expanding a row lets you pick a specific seat. Typing filters the
+  list client-side, at most 20 rows are shown, arrow keys move, and Enter takes
+  the top row. The last agent picked per workspace is remembered in plugin
+  settings and pre-selected the next time the picker opens. When the current
+  agent has an active parent, a **Reply to last agent that messaged me** quick
+  action sits at the top. Selecting sets the target, so `/to <message>` routes
+  without an alias; the pill shows the target and can clear it.
 - **Smart alias resolution** — matches another agent's title or `alias` / `name`
   label case-insensitively: exact match first, then a unique prefix, then a
   unique substring. The current workspace is searched first, then other
@@ -62,12 +70,13 @@ shared/parse.ts         pure /to argument parser
 shared/resolve.ts       pure alias resolver (exact/prefix/substring, workspaces)
 shared/receipt.ts       receipt schema, formatter, deep-link helper
 shared/contracts.ts     defineRpc contract shared by client and server
+shared/settings.ts      picker recents schema and helpers (plugin settings)
 server/store.ts         JSONL routing log (latest record per id)
 server/route.ts         pure routing orchestration (testable with fake deps)
 server/entry.ts         wires paseo.agents/workspaces/timeline to server/route
 client/command.ts       slash command contribution
 client/route-target-pill.tsx  target picker pill and searchable popover
-client/picker-model.ts  pure picker row building and ordering
+client/picker-model.ts  pure picker filtering, dedup grouping, and row ordering
 client/target-selection.ts    per-agent selected target state
 client/route-receipt.tsx timeline renderer
 ```

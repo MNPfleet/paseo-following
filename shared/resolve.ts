@@ -7,6 +7,7 @@ export interface AliasAgent {
   providerUnavailable?: boolean;
   workspaceId?: string | null;
   workspaceName?: string | null;
+  lastUserMessageAt?: string | null;
 }
 
 export interface AliasCandidate {
@@ -46,6 +47,7 @@ export function toAliasAgents(
       archivedAt?: string | null;
       providerUnavailable?: boolean;
       workspaceId?: string | null;
+      lastUserMessageAt?: string | null;
     };
   }>,
   workspaceNames: ReadonlyMap<string, string> = new Map(),
@@ -59,6 +61,7 @@ export function toAliasAgents(
     providerUnavailable: agent.providerUnavailable === true,
     workspaceId: agent.workspaceId ?? null,
     workspaceName: agent.workspaceId ? (workspaceNames.get(agent.workspaceId) ?? null) : null,
+    lastUserMessageAt: agent.lastUserMessageAt ?? null,
   }));
 }
 

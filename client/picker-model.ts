@@ -1,46 +1,189 @@
 import {
   agentDisplayName,
   agentWorkspaceLabel,
-  rankAgentsForPicker,
+  normalizeAlias,
   type AliasAgent,
 } from "../shared/resolve";
 
-export interface TargetOption {
-  id: string;
-  label: string;
-  description: string;
+export interface PickerAgentSeat {
   agentId: string;
+  name: string;
   status: string;
   workspaceId: string | null;
   workspaceName: string | null;
-  inCurrentWorkspace: boolean;
+  lastUserMessageAt: string | null;
 }
 
-/**
- * Searchable picker rows: the current workspace's agents first, then other
- * workspaces, each row naming its status and workspace.
- */
-export function buildTargetOptions(
+export interface PickerTargetGroup {
+  /** Normalized name, so the same agent name collapses to one row. */
+  key: string;
+  name: string;
+  /** Seats sharing the name, most recently active first. */
+  seats: PickerAgentSeat[];
+  primary: PickerAgentSeat;
+  count: number;
+  workspaceName: string | null;
+  lastUserMessageAt: string | null;
+}
+
+export type PickerRow =
+  | { kind: "reply"; seat: PickerAgentSeat }
+  | { kind: "group"; group: PickerTargetGroup }
+  | { kind: "seat"; group: PickerTargetGroup; seat: PickerAgentSeat };
+
+export interface PickerFilterOptions {
+  currentWorkspaceId: string;
+  includeAllWorkspaces: boolean;
+  currentAgentId?: string;
+}
+
+function timestamp(value: string | null | undefined): number {
+  if (!value) return 0;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+export function toPickerSeat(agent: AliasAgent): PickerAgentSeat {
+  return {
+    agentId: agent.id,
+    name: agentDisplayName(agent),
+    status: agent.status,
+    workspaceId: agent.workspaceId ?? null,
+    workspaceName: agentWorkspaceLabel(agent),
+    lastUserMessageAt: agent.lastUserMessageAt ?? null,
+  };
+}
+
+/** Default scope: open agents in this workspace; archived and closed agents never appear. */
+export function filterPickerAgents(
   agents: readonly AliasAgent[],
-  query: string,
-  currentWorkspaceId: string,
-  currentAgentId: string,
-): TargetOption[] {
-  const usable = agents.filter(
-    (agent) => agent.id !== currentAgentId && !agent.archivedAt,
-  );
-  return rankAgentsForPicker(usable, query, currentWorkspaceId).map((agent) => {
-    const inCurrentWorkspace = agent.workspaceId === currentWorkspaceId;
-    const workspaceName = agentWorkspaceLabel(agent);
-    return {
-      id: agent.id,
-      label: agentDisplayName(agent),
-      description: `${agent.status} · ${workspaceName ?? "unknown workspace"}${inCurrentWorkspace ? " · this workspace" : ""}`,
-      agentId: agent.id,
-      status: agent.status,
-      workspaceId: agent.workspaceId ?? null,
-      workspaceName: agent.workspaceName ?? null,
-      inCurrentWorkspace,
-    };
+  options: PickerFilterOptions,
+): AliasAgent[] {
+  return agents.filter((agent) => {
+    if (options.currentAgentId && agent.id === options.currentAgentId) return false;
+    if (agent.archivedAt) return false;
+    if (agent.status === "closed") return false;
+    if (!options.includeAllWorkspaces && agent.workspaceId !== options.currentWorkspaceId) return false;
+    return true;
   });
+}
+
+/** One row per name, with the most recently active seat standing for the group. */
+export function groupPickerAgents(agents: readonly AliasAgent[]): PickerTargetGroup[] {
+  const byName = new Map<string, PickerTargetGroup>();
+  for (const agent of agents) {
+    const seat = toPickerSeat(agent);
+    const key = normalizeAlias(seat.name) || seat.agentId;
+    const existing = byName.get(key);
+    if (existing) {
+      existing.seats.push(seat);
+      existing.count += 1;
+    } else {
+      byName.set(key, {
+        key,
+        name: seat.name,
+        seats: [seat],
+        primary: seat,
+        count: 1,
+        workspaceName: seat.workspaceName,
+        lastUserMessageAt: seat.lastUserMessageAt,
+      });
+    }
+  }
+  const groups = [...byName.values()];
+  for (const group of groups) {
+    group.seats.sort(
+      (a, b) =>
+        timestamp(b.lastUserMessageAt) - timestamp(a.lastUserMessageAt) ||
+        a.agentId.localeCompare(b.agentId),
+    );
+    group.primary = group.seats[0];
+    group.count = group.seats.length;
+    group.workspaceName = group.primary.workspaceName;
+    group.lastUserMessageAt = group.primary.lastUserMessageAt;
+  }
+  groups.sort(
+    (a, b) =>
+      timestamp(b.lastUserMessageAt) - timestamp(a.lastUserMessageAt) ||
+      a.name.localeCompare(b.name),
+  );
+  return groups;
+}
+
+function groupMatches(group: PickerTargetGroup, query: string): boolean {
+  const needle = normalizeAlias(query);
+  if (!needle) return true;
+  return (
+    normalizeAlias(group.name).includes(needle) ||
+    normalizeAlias(group.workspaceName ?? "").includes(needle) ||
+    group.seats.some(
+      (seat) =>
+        normalizeAlias(seat.workspaceName ?? "").includes(needle) ||
+        normalizeAlias(seat.status).includes(needle),
+    )
+  );
+}
+
+export function buildPickerGroups(
+  agents: readonly AliasAgent[],
+  options: PickerFilterOptions,
+  query = "",
+): PickerTargetGroup[] {
+  return groupPickerAgents(filterPickerAgents(agents, options)).filter((group) =>
+    groupMatches(group, query),
+  );
+}
+
+/** Flattens groups (and expanded seats) into at most `limit` keyboard-navigable rows. */
+export function flattenPickerRows(
+  groups: readonly PickerTargetGroup[],
+  expandedKeys: ReadonlySet<string>,
+  limit = 20,
+  quickReply: PickerAgentSeat | null = null,
+): PickerRow[] {
+  const rows: PickerRow[] = [];
+  if (quickReply) rows.push({ kind: "reply", seat: quickReply });
+  for (const group of groups) {
+    rows.push({ kind: "group", group });
+    if (expandedKeys.has(group.key)) {
+      for (const seat of group.seats) rows.push({ kind: "seat", group, seat });
+    }
+    if (rows.length >= limit) break;
+  }
+  return rows.slice(0, limit);
+}
+
+export function rowSeat(row: PickerRow): PickerAgentSeat {
+  return row.kind === "group" ? row.group.primary : row.seat;
+}
+
+export function topPickerPick(rows: readonly PickerRow[]): PickerAgentSeat | null {
+  const [first] = rows;
+  return first ? rowSeat(first) : null;
+}
+
+export function formatRelativeTime(iso: string | null | undefined, now: Date): string {
+  const at = timestamp(iso);
+  if (at === 0) return "no activity";
+  const delta = Math.max(0, now.getTime() - at);
+  const minute = 60_000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  if (delta < minute) return "just now";
+  if (delta < hour) return `${Math.floor(delta / minute)}m ago`;
+  if (delta < day) return `${Math.floor(delta / hour)}h ago`;
+  if (delta < 7 * day) return `${Math.floor(delta / day)}d ago`;
+  return new Date(at).toISOString().slice(0, 10);
+}
+
+/** The quick reply row only exists for an active parent that is still reachable. */
+export function replyTargetFor(
+  currentAgent: { parentAgentId?: string | null } | null | undefined,
+  parentSeat: PickerAgentSeat | null | undefined,
+): PickerAgentSeat | null {
+  const parentId = currentAgent?.parentAgentId;
+  if (!parentId || !parentSeat) return null;
+  if (parentSeat.agentId !== parentId) return null;
+  if (parentSeat.status === "closed") return null;
+  return parentSeat;
 }

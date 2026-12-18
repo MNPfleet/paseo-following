@@ -2,12 +2,27 @@ import type {
   PluginComposerPillItemProps,
   PluginComposerPillPopoverProps,
 } from "@getpaseo/plugin/client";
-import { usePaseo } from "@getpaseo/plugin/client";
-import { Action, Combobox, ComposerPill } from "@getpaseo/plugin/client/ui";
-import { useCallback, useSyncExternalStore } from "react";
-import { View } from "react-native";
-import { toAliasAgents } from "../shared/resolve";
-import { buildTargetOptions, type TargetOption } from "./picker-model";
+import { useAgent, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
+import { ComposerPill, ScrollView, TextInput, Toggle } from "@getpaseo/plugin/client/ui";
+import { settingsRpc } from "@getpaseo/plugin";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Pressable, Text, View } from "react-native";
+import { toAliasAgents, type AliasAgent } from "../shared/resolve";
+import {
+  PICKER_SETTINGS_ID,
+  lastPickedFor,
+  pickerSettings,
+  withLastPicked,
+} from "../shared/settings";
+import {
+  buildPickerGroups,
+  flattenPickerRows,
+  formatRelativeTime,
+  replyTargetFor,
+  rowSeat,
+  type PickerAgentSeat,
+  type PickerRow,
+} from "./picker-model";
 import {
   clearSelectedTarget,
   getSelectedTarget,
@@ -23,64 +38,255 @@ function useSelectedTarget(agentId: string) {
   );
 }
 
-function TargetPicker({ agentId, workspaceId, close }: PluginComposerPillPopoverProps) {
+function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPillPopoverProps) {
   const paseo = usePaseo();
-  const target = useSelectedTarget(agentId);
+  const [agents, setAgents] = useState<AliasAgent[]>([]);
+  const [workspaceNames, setWorkspaceNames] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [includeAll, setIncludeAll] = useState(false);
+  const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [highlight, setHighlight] = useState(0);
+  const settings = useSettings(pickerSettings);
+  const writeSettings = useRpc(settingsRpc(PICKER_SETTINGS_ID).write);
+  const currentAgent = useAgent(agentId);
+  const parentId = currentAgent?.parentAgentId ?? null;
+  const parentAgent = useAgent(parentId ?? "");
+  const selected = useSelectedTarget(agentId);
+  const preselected = useRef(false);
 
-  const search = useCallback(
-    async ({ query }: { query: string }): Promise<TargetOption[]> => {
-      const [agents, workspaces] = await Promise.all([
-        paseo.agents.list({
-          filter: { includeArchived: false, includeBackground: true },
-        }),
-        paseo.workspaces.list(),
-      ]);
-      const workspaceNames = new Map(workspaces.entries.map((entry) => [entry.id, entry.name]));
-      return buildTargetOptions(
-        toAliasAgents(agents.entries, workspaceNames),
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [agentList, workspaceList] = await Promise.all([
+          paseo.agents.list({ filter: { includeArchived: false, includeBackground: true } }),
+          paseo.workspaces.list(),
+        ]);
+        if (cancelled) return;
+        const names: Record<string, string> = {};
+        for (const workspace of workspaceList.entries) names[workspace.id] = workspace.name;
+        setWorkspaceNames(names);
+        setAgents(toAliasAgents(agentList.entries, new Map(Object.entries(names))));
+      } catch (loadError) {
+        if (!cancelled) {
+          setError(loadError instanceof Error ? loadError.message : "Could not load agents.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [paseo]);
+
+  const parentSeat = useMemo<PickerAgentSeat | null>(() => {
+    if (!parentAgent || !parentId || parentAgent.id !== parentId) return null;
+    return {
+      agentId: parentAgent.id,
+      name: parentAgent.title ?? parentAgent.id,
+      status: parentAgent.status,
+      workspaceId: parentAgent.workspaceId,
+      workspaceName: workspaceNames[parentAgent.workspaceId] ?? null,
+      lastUserMessageAt: parentAgent.lastActivityAt,
+    };
+  }, [parentAgent, parentId, workspaceNames]);
+
+  const quickReply = replyTargetFor(currentAgent, parentSeat);
+  const groups = useMemo(
+    () =>
+      buildPickerGroups(
+        agents,
+        { currentWorkspaceId: workspaceId, includeAllWorkspaces: includeAll, currentAgentId: agentId },
         query,
-        workspaceId,
-        agentId,
-      );
-    },
-    [paseo, workspaceId, agentId],
+      ),
+    [agents, workspaceId, includeAll, agentId, query],
+  );
+  const rows = useMemo(
+    () => flattenPickerRows(groups, expanded, 20, quickReply),
+    [groups, expanded, quickReply],
   );
 
-  return (
-    <View style={{ gap: 12 }}>
-      <Combobox<TargetOption>
-        title="Target agent"
-        icon="search"
-        value={
-          target
-            ? {
-                id: target.agentId,
-                label: target.name,
-                description: target.workspaceName ?? undefined,
-              }
-            : null
-        }
-        search={search}
-        onSelect={({ item }) => {
-          setSelectedTarget(agentId, {
-            agentId: item.agentId,
-            name: item.label,
-            status: item.status,
-            workspaceId: item.workspaceId,
-            workspaceName: item.workspaceName,
+  useEffect(() => {
+    setHighlight(0);
+  }, [query, includeAll]);
+
+  useEffect(() => {
+    setHighlight((current) => Math.min(current, Math.max(0, rows.length - 1)));
+  }, [rows.length]);
+
+  useEffect(() => {
+    if (preselected.current || loading || settings.status !== "ready") return;
+    preselected.current = true;
+    const remembered = lastPickedFor(settings.values, workspaceId);
+    if (!remembered) return;
+    const all = buildPickerGroups(
+      agents,
+      { currentWorkspaceId: workspaceId, includeAllWorkspaces: true, currentAgentId: agentId },
+      "",
+    );
+    const group = all.find((candidate) => candidate.seats.some((seat) => seat.agentId === remembered));
+    const seat = group?.seats.find((candidate) => candidate.agentId === remembered);
+    if (!seat) return;
+    if (!getSelectedTarget(agentId)) setSelectedTarget(agentId, seat);
+    const rowIndex = flattenPickerRows(all, new Set(), 20, quickReply).findIndex(
+      (row) => row.kind === "group" && row.group.key === group?.key,
+    );
+    if (rowIndex >= 0) setHighlight(rowIndex);
+  }, [loading, settings, agents, workspaceId, agentId, quickReply]);
+
+  const choose = useCallback(
+    (seat: PickerAgentSeat) => {
+      setSelectedTarget(agentId, seat);
+      if (settings.status === "ready") {
+        void writeSettings({
+          revision: settings.revision,
+          values: withLastPicked(settings.values, workspaceId, seat.agentId),
+        }).catch(() => {
+          // A conflicted write is retried the next time the picker opens.
+        });
+      }
+      close();
+    },
+    [agentId, settings, writeSettings, workspaceId, close],
+  );
+
+  const onKeyPress = useCallback(
+    (event: { nativeEvent: { key: string } }) => {
+      const key = event.nativeEvent.key;
+      if (key === "Enter") {
+        const row = rows[highlight];
+        if (row) choose(rowSeat(row));
+      } else if (key === "ArrowDown") {
+        setHighlight((current) => Math.min(current + 1, rows.length - 1));
+      } else if (key === "ArrowUp") {
+        setHighlight((current) => Math.max(current - 1, 0));
+      } else if (key === "ArrowRight" || key === "ArrowLeft") {
+        const row = rows[highlight];
+        if (row?.kind === "group" && row.group.count > 1) {
+          setExpanded((current) => {
+            const next = new Set(current);
+            if (key === "ArrowRight") next.add(row.group.key);
+            else next.delete(row.group.key);
+            return next;
           });
-          close();
+        }
+      }
+    },
+    [rows, highlight, choose],
+  );
+
+  const muted = { color: theme.colors.foregroundMuted };
+  const rowStyle = (index: number) => ({
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    backgroundColor: index === highlight ? theme.colors.surface2 : "transparent",
+    gap: 2,
+  });
+
+  const renderRow = (row: PickerRow, index: number) => {
+    if (row.kind === "reply") {
+      return (
+        <Pressable key="reply" style={rowStyle(index)} onPress={() => choose(row.seat)}>
+          <Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>
+            Reply to last agent that messaged me
+          </Text>
+          <Text style={muted}>
+            {row.seat.name} · {row.seat.status}
+          </Text>
+        </Pressable>
+      );
+    }
+    if (row.kind === "seat") {
+      return (
+        <Pressable key={`seat:${row.seat.agentId}`} style={rowStyle(index)} onPress={() => choose(row.seat)}>
+          <Text style={{ color: theme.colors.foreground, paddingLeft: 16 }}>
+            ↳ {row.seat.name} · {row.seat.status}
+          </Text>
+          <Text style={[muted, { paddingLeft: 16 }]}>
+            {row.seat.workspaceName ?? "unknown workspace"} ·{" "}
+            {formatRelativeTime(row.seat.lastUserMessageAt, new Date())}
+          </Text>
+        </Pressable>
+      );
+    }
+    const group = row.group;
+    return (
+      <View key={`group:${group.key}`} style={rowStyle(index)}>
+        <Pressable onPress={() => choose(group.primary)}>
+          <Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>
+            {group.name}
+            {group.count > 1 ? ` ×${group.count}` : ""}
+          </Text>
+          <Text style={muted}>
+            {formatRelativeTime(group.lastUserMessageAt, new Date())} ·{" "}
+            {group.workspaceName ?? "unknown workspace"} · {group.primary.status}
+          </Text>
+        </Pressable>
+        {group.count > 1 ? (
+          <Pressable
+            onPress={() =>
+              setExpanded((current) => {
+                const next = new Set(current);
+                if (next.has(group.key)) next.delete(group.key);
+                else next.add(group.key);
+                return next;
+              })
+            }
+          >
+            <Text style={{ color: theme.colors.accent ?? theme.colors.foreground, fontSize: 12 }}>
+              {expanded.has(group.key) ? "Hide seats" : `Show ${group.count} seats`}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  };
+
+  return (
+    <View style={{ gap: 10 }}>
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        onKeyPress={onKeyPress}
+        placeholder="Search agents"
+        autoFocus
+        style={{
+          color: theme.colors.foreground,
+          borderWidth: 1,
+          borderColor: theme.colors.border,
+          borderRadius: 8,
+          paddingHorizontal: 10,
+          paddingVertical: 8,
         }}
       />
-      {target ? (
-        <Action
-          title="Clear target"
-          icon="x"
+      <Toggle
+        title="Include all workspaces"
+        icon="layers"
+        value={includeAll}
+        onValueChange={({ value }) => setIncludeAll(value)}
+      />
+      {loading ? (
+        <Text style={muted}>Loading agents…</Text>
+      ) : error ? (
+        <Text style={{ color: theme.colors.statusDanger }}>{error}</Text>
+      ) : rows.length === 0 ? (
+        <Text style={muted}>No agents match.</Text>
+      ) : (
+        <ScrollView style={{ maxHeight: 360 }}>{rows.map(renderRow)}</ScrollView>
+      )}
+      {selected ? (
+        <Pressable
           onPress={() => {
             clearSelectedTarget(agentId);
             close();
           }}
-        />
+        >
+          <Text style={{ color: theme.colors.foregroundMuted }}>Clear target</Text>
+        </Pressable>
       ) : null}
     </View>
   );
