@@ -124,5 +124,6 @@ test("a successful route resolves without an error", async () => {
     workspaceId: "w1",
     hostId: "h1",
     args: "reviewer hi",
+    selectedTargetId: null,
   });
 });

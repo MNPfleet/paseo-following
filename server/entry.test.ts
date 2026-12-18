@@ -25,6 +25,7 @@ test("entry wires the real SDK list/send/timeline calls into the route handler",
     assert.ok(captured.handler);
 
     const listCalls: unknown[] = [];
+    const workspaceListCalls: unknown[] = [];
     const sends: Array<{ agentId: string; message: string; options: unknown }> = [];
     const appends: unknown[] = [];
     const paseo = {
@@ -40,6 +41,7 @@ test("entry wires the real SDK list/send/timeline calls into the route handler",
                   labels: { alias: "rev" },
                   status: "idle",
                   archivedAt: null,
+                  workspaceId: "w1",
                 },
               },
             ],
@@ -56,6 +58,12 @@ test("entry wires the real SDK list/send/timeline calls into the route handler",
           },
         }),
       },
+      workspaces: {
+        list: async (options: unknown) => {
+          workspaceListCalls.push(options);
+          return { entries: [{ id: "w1", name: "Alpha" }] };
+        },
+      },
     } as unknown as PluginHandlerContext["paseo"];
 
     const outcome = (await captured.handler(
@@ -67,8 +75,9 @@ test("entry wires the real SDK list/send/timeline calls into the route handler",
     assert.equal(outcome.state, "queued");
     assert.equal(outcome.receiptAppended, true);
     assert.deepEqual(listCalls, [
-      { filter: { workspaceId: "w1", includeArchived: true, includeBackground: true } },
+      { filter: { includeArchived: true, includeBackground: true } },
     ]);
+    assert.deepEqual(workspaceListCalls, [undefined]);
     assert.deepEqual(sends, [
       { agentId: "a1", message: "hello there", options: { activeTurnBehavior: "queue" } },
     ]);
@@ -93,6 +102,8 @@ test("entry wires the real SDK list/send/timeline calls into the route handler",
     assert.equal(records[0].id, outcome.recordId);
     assert.equal(records[0].deliveryState, "queued");
     assert.equal(records[0].message, "hello there");
+    assert.equal(records[0].targetWorkspaceId, "w1");
+    assert.equal(records[0].targetWorkspaceName, "Alpha");
   } finally {
     if (previousHome === undefined) delete process.env.PASEO_HOME;
     else process.env.PASEO_HOME = previousHome;

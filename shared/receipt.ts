@@ -23,6 +23,8 @@ export const ReceiptDataSchema = z.object({
   state: ReceiptStateSchema,
   targetAgentId: z.string().nullable(),
   targetName: z.string().nullable(),
+  /** Set only when the target lives in a different workspace than the caller. */
+  targetWorkspaceName: z.string().nullable().optional(),
   hostId: z.string().nullable(),
   messagePreview: z.string(),
   messageLength: z.number().int().nonnegative(),
@@ -67,11 +69,12 @@ export interface FormattedReceipt {
  */
 export function formatReceipt(data: ReceiptData): FormattedReceipt {
   const recipient = data.targetName ?? data.alias;
+  const workspaceNote = data.targetWorkspaceName ? ` in ${data.targetWorkspaceName}` : "";
   const stateLabel = data.state === "queued" ? "Queued" : "Failed";
   const title =
     data.state === "failed"
-      ? `Could not route to ${recipient}`
-      : `Routed to ${recipient}`;
+      ? `Could not route to ${recipient}${workspaceNote}`
+      : `Routed to ${recipient}${workspaceNote}`;
   const detail =
     data.error ?? `${stateLabel} for delivery · ${data.messageLength} character${data.messageLength === 1 ? "" : "s"}`;
   const footer =

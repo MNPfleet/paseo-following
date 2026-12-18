@@ -5,21 +5,64 @@ export interface AliasAgent {
   status: string;
   archivedAt?: string | null;
   providerUnavailable?: boolean;
+  workspaceId?: string | null;
+  workspaceName?: string | null;
 }
 
 export interface AliasCandidate {
   id: string;
   name: string;
+  workspaceId?: string | null;
+  workspaceName?: string | null;
 }
 
-export type AliasResolution =
-  | { kind: "matched"; alias: string; agent: AliasAgent; name: string }
-  | { kind: "ambiguous"; alias: string; candidates: AliasCandidate[] }
-  | { kind: "archived"; alias: string; candidates: AliasCandidate[] }
-  | { kind: "unreachable"; alias: string; agent: AliasAgent; name: string }
-  | { kind: "not_found"; alias: string };
+export type MatchKind = "exact" | "prefix" | "substring";
 
-/** The alias names an agent answers to: its title and an explicit `alias` label. */
+export type AliasResolution =
+  | { kind: "matched"; alias: string; agent: AliasAgent; name: string; match: MatchKind }
+  | { kind: "ambiguous"; alias: string; candidates: AliasCandidate[]; match: MatchKind }
+  | { kind: "archived"; alias: string; candidates: AliasCandidate[] }
+  | { kind: "unreachable"; alias: string; agent: AliasAgent; name: string; match: MatchKind }
+  | { kind: "not_found"; alias: string; suggestions: AliasCandidate[] };
+
+export interface ResolveOptions {
+  /** The caller, which is never a routing target. */
+  currentAgentId?: string;
+  /** Matches here win before agents in other workspaces are considered. */
+  currentWorkspaceId?: string;
+  /** Weakest match tier allowed; defaults to substring. */
+  maxMatch?: MatchKind;
+}
+
+const MATCH_TIERS: readonly MatchKind[] = ["exact", "prefix", "substring"];
+
+export function toAliasAgents(
+  entries: ReadonlyArray<{
+    agent: {
+      id: string;
+      title: string | null;
+      labels?: Readonly<Record<string, string>>;
+      status: string;
+      archivedAt?: string | null;
+      providerUnavailable?: boolean;
+      workspaceId?: string | null;
+    };
+  }>,
+  workspaceNames: ReadonlyMap<string, string> = new Map(),
+): AliasAgent[] {
+  return entries.map(({ agent }) => ({
+    id: agent.id,
+    title: agent.title,
+    labels: agent.labels ?? {},
+    status: agent.status,
+    archivedAt: agent.archivedAt ?? null,
+    providerUnavailable: agent.providerUnavailable === true,
+    workspaceId: agent.workspaceId ?? null,
+    workspaceName: agent.workspaceId ? (workspaceNames.get(agent.workspaceId) ?? null) : null,
+  }));
+}
+
+/** The alias names an agent answers to: its title and an explicit `alias`/`name` label. */
 export function aliasesFor(agent: AliasAgent): string[] {
   const names: string[] = [];
   if (agent.title) names.push(agent.title);
@@ -33,6 +76,10 @@ export function agentDisplayName(agent: AliasAgent): string {
   return title && title.length > 0 ? title : agent.id;
 }
 
+export function agentWorkspaceLabel(agent: AliasAgent): string | null {
+  return agent.workspaceName?.trim() || agent.workspaceId?.trim() || null;
+}
+
 export function isArchived(agent: AliasAgent): boolean {
   return agent.archivedAt !== null && agent.archivedAt !== undefined;
 }
@@ -41,60 +88,191 @@ export function isUnreachable(agent: AliasAgent): boolean {
   return agent.providerUnavailable === true || agent.status === "closed";
 }
 
-function normalize(value: string): string {
+export function normalizeAlias(value: string): string {
   return value.trim().toLowerCase();
 }
 
-function matchesAlias(agent: AliasAgent, alias: string): boolean {
-  return aliasesFor(agent).some((name) => normalize(name) === alias);
+function matchesTier(agent: AliasAgent, needle: string, tier: MatchKind): boolean {
+  return aliasesFor(agent).some((name) => {
+    const normalized = normalizeAlias(name);
+    if (tier === "exact") return normalized === needle;
+    if (tier === "prefix") return normalized.startsWith(needle);
+    return normalized.includes(needle);
+  });
+}
+
+function toCandidate(agent: AliasAgent): AliasCandidate {
+  return {
+    id: agent.id,
+    name: agentDisplayName(agent),
+    workspaceId: agent.workspaceId ?? null,
+    workspaceName: agent.workspaceName ?? null,
+  };
+}
+
+function matchPool(
+  pool: readonly AliasAgent[],
+  needle: string,
+  maxMatch: MatchKind,
+): { match: MatchKind; agents: AliasAgent[] } | null {
+  for (const tier of MATCH_TIERS) {
+    const matches = pool.filter((agent) => matchesTier(agent, needle, tier));
+    if (matches.length > 0) return { match: tier, agents: matches };
+    if (tier === maxMatch) break;
+  }
+  return null;
+}
+
+function levenshtein(a: string, b: string): number {
+  const rows = b.length + 1;
+  let previous = Array.from({ length: rows }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost);
+    }
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+function closestCandidates(agents: readonly AliasAgent[], needle: string, limit = 5): AliasCandidate[] {
+  return agents
+    .map((agent) => {
+      const distances = aliasesFor(agent).flatMap((name) => {
+        const normalized = normalizeAlias(name);
+        return [
+          levenshtein(needle, normalized),
+          ...normalized.split(/\s+/).map((word) => levenshtein(needle, word)),
+        ];
+      });
+      return { agent, distance: Math.min(...distances, needle.length + 1) };
+    })
+    .sort((a, b) => a.distance - b.distance || agentDisplayName(a.agent).localeCompare(agentDisplayName(b.agent)))
+    .slice(0, limit)
+    .map(({ agent }) => toCandidate(agent));
 }
 
 /**
- * Resolves an alias (case-insensitive, exact match) against agents in one workspace.
- * Active matches win; ambiguous active matches list candidates; archived/unreachable
- * targets are reported explicitly instead of being silently treated as unknown.
+ * Resolves an alias case-insensitively: exact match first, then a unique prefix,
+ * then a unique substring. The current workspace is searched before any other
+ * workspace, and the caller is never a candidate. Equal candidates are reported
+ * as ambiguous instead of being guessed between.
  */
-export function resolveAlias(agents: readonly AliasAgent[], rawAlias: string): AliasResolution {
+export function resolveAlias(
+  agents: readonly AliasAgent[],
+  rawAlias: string,
+  options: ResolveOptions = {},
+): AliasResolution {
   const alias = rawAlias.trim();
-  const needle = normalize(alias);
-  const matches = needle.length === 0 ? [] : agents.filter((agent) => matchesAlias(agent, needle));
-  const active = matches.filter((agent) => !isArchived(agent));
-  const archived = matches.filter((agent) => isArchived(agent));
-  const toCandidate = (agent: AliasAgent): AliasCandidate => ({
-    id: agent.id,
-    name: agentDisplayName(agent),
-  });
+  const needle = normalizeAlias(alias);
+  const maxMatch = options.maxMatch ?? "substring";
+  const usable = agents.filter((agent) => agent.id !== options.currentAgentId);
+  const active = usable.filter((agent) => !isArchived(agent));
 
-  if (active.length === 0) {
-    if (archived.length > 0) {
-      return { kind: "archived", alias, candidates: archived.map(toCandidate) };
+  if (needle.length === 0) {
+    return { kind: "not_found", alias, suggestions: [] };
+  }
+
+  const currentPool =
+    options.currentWorkspaceId === undefined
+      ? active
+      : active.filter((agent) => agent.workspaceId === options.currentWorkspaceId);
+  const otherPool =
+    options.currentWorkspaceId === undefined
+      ? []
+      : active.filter((agent) => agent.workspaceId !== options.currentWorkspaceId);
+
+  for (const pool of [currentPool, otherPool]) {
+    const matched = matchPool(pool, needle, maxMatch);
+    if (!matched) continue;
+    if (matched.agents.length > 1) {
+      return {
+        kind: "ambiguous",
+        alias,
+        candidates: matched.agents.map(toCandidate),
+        match: matched.match,
+      };
     }
-    return { kind: "not_found", alias };
+    const agent = matched.agents[0];
+    const name = agentDisplayName(agent);
+    if (isUnreachable(agent)) {
+      return { kind: "unreachable", alias, agent, name, match: matched.match };
+    }
+    return { kind: "matched", alias, agent, name, match: matched.match };
   }
-  if (active.length > 1) {
-    return { kind: "ambiguous", alias, candidates: active.map(toCandidate) };
+
+  const archivedCurrent = usable.filter(
+    (agent) =>
+      isArchived(agent) &&
+      (options.currentWorkspaceId === undefined || agent.workspaceId === options.currentWorkspaceId) &&
+      matchesTier(agent, needle, "exact"),
+  );
+  if (archivedCurrent.length > 0) {
+    return { kind: "archived", alias, candidates: archivedCurrent.map(toCandidate) };
   }
-  const agent = active[0];
-  if (isUnreachable(agent)) {
-    return { kind: "unreachable", alias, agent, name: agentDisplayName(agent) };
-  }
-  return { kind: "matched", alias, agent, name: agentDisplayName(agent) };
+
+  return { kind: "not_found", alias, suggestions: closestCandidates(active, needle) };
 }
 
 function candidateList(candidates: readonly AliasCandidate[]): string {
-  return candidates.map((candidate) => `${candidate.name} (${candidate.id})`).join(", ");
+  const shown = candidates.slice(0, 5).map((candidate) => {
+    const workspace = candidate.workspaceName ?? candidate.workspaceId;
+    return `${candidate.name} (${candidate.id}${workspace ? `, ${workspace}` : ""})`;
+  });
+  const suffix = candidates.length > shown.length ? ", …" : "";
+  return `${shown.join(", ")}${suffix}`;
 }
 
 /** Human-readable error for a non-matched alias resolution; names the alias. */
 export function describeResolutionError(resolution: Exclude<AliasResolution, { kind: "matched" }>): string {
   switch (resolution.kind) {
-    case "not_found":
-      return `No active agent matches alias "${resolution.alias}" in this workspace.`;
+    case "not_found": {
+      const suggestions =
+        resolution.suggestions.length > 0
+          ? ` Closest matches: ${candidateList(resolution.suggestions)}.`
+          : "";
+      return `No agent matches alias "${resolution.alias}".${suggestions} Pick an agent from the /to target picker.`;
+    }
     case "ambiguous":
-      return `Alias "${resolution.alias}" is ambiguous; matches: ${candidateList(resolution.candidates)}.`;
+      return `Alias "${resolution.alias}" is ambiguous (${resolution.match} match); top matches: ${candidateList(resolution.candidates)}.`;
     case "archived":
       return `Agent "${resolution.alias}" is archived (${candidateList(resolution.candidates)}).`;
     case "unreachable":
       return `Agent "${resolution.alias}" (${resolution.name}) is unreachable right now.`;
   }
+}
+
+/**
+ * Orders agents for the target picker: the current workspace first, then other
+ * workspaces, and within each group by exact/prefix/substring match quality.
+ */
+export function rankAgentsForPicker(
+  agents: readonly AliasAgent[],
+  query: string,
+  currentWorkspaceId?: string,
+): AliasAgent[] {
+  const needle = normalizeAlias(query);
+  const scored = agents.map((agent, index) => {
+    let score = 3;
+    for (const name of aliasesFor(agent)) {
+      const normalized = normalizeAlias(name);
+      if (needle.length === 0) score = Math.min(score, 3);
+      else if (normalized === needle) score = Math.min(score, 0);
+      else if (normalized.startsWith(needle)) score = Math.min(score, 1);
+      else if (normalized.includes(needle)) score = Math.min(score, 2);
+    }
+    const workspaceRank =
+      currentWorkspaceId !== undefined && agent.workspaceId === currentWorkspaceId ? 0 : 1;
+    return { agent, score, workspaceRank, index };
+  });
+  scored.sort(
+    (a, b) =>
+      a.workspaceRank - b.workspaceRank ||
+      a.score - b.score ||
+      agentDisplayName(a.agent).localeCompare(agentDisplayName(b.agent)) ||
+      a.index - b.index,
+  );
+  return scored.map(({ agent }) => agent);
 }

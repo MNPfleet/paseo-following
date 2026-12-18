@@ -57,6 +57,8 @@ function record(overrides: Partial<RoutingRecord> = {}): RoutingRecord {
     alias: "reviewer",
     targetAgentId: "a1",
     targetName: "Reviewer",
+    targetWorkspaceId: null,
+    targetWorkspaceName: null,
     message: "hello",
     messageLength: 5,
     deliveryState: "queued",
@@ -291,4 +293,78 @@ test("store appends JSONL, resolves PASEO_HOME, and reads the latest record per 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("cross-workspace fallback routes and the receipt names the other workspace", async () => {
+  const { deps, sent, receipts } = makeDeps({
+    listAgents: async () => [
+      { id: "here", title: "Builder", labels: {}, status: "idle", workspaceId: "w1", workspaceName: "Alpha" },
+      { id: "there", title: "Ellis", labels: {}, status: "idle", workspaceId: "w2", workspaceName: "Beta" },
+    ],
+  });
+  const result = await handleRoute(
+    { currentAgentId: "me", workspaceId: "w1", hostId: "h1", args: "ellis hello" },
+    deps,
+  );
+  assert.equal(result.status, "routed");
+  assert.deepEqual(sent, [{ agentId: "there", message: "hello" }]);
+  assert.equal(receipts[0].data.targetWorkspaceName, "Beta");
+  assert.match(formatReceipt(receipts[0].data).title, /Beta/);
+});
+
+test("a picker selection routes /to <message> without an alias", async () => {
+  const { deps, sent, receipts } = makeDeps({
+    listAgents: async () => [
+      { id: "here", title: "Builder", labels: {}, status: "idle", workspaceId: "w1", workspaceName: "Alpha" },
+      { id: "there", title: "Ellis", labels: {}, status: "idle", workspaceId: "w2", workspaceName: "Beta" },
+    ],
+  });
+  const result = await handleRoute(
+    {
+      currentAgentId: "me",
+      workspaceId: "w1",
+      hostId: "h1",
+      args: "a message with spaces",
+      selectedTargetId: "there",
+    },
+    deps,
+  );
+  assert.equal(result.status, "routed");
+  assert.deepEqual(sent, [{ agentId: "there", message: "a message with spaces" }]);
+  assert.equal(receipts[0].data.targetName, "Ellis");
+  assert.equal(receipts[0].data.targetWorkspaceName, "Beta");
+});
+
+test("a selected target still allows explicit alias routing", async () => {
+  const { deps, sent } = makeDeps({
+    listAgents: async () => [
+      { id: "a1", title: "Reviewer", labels: {}, status: "idle", workspaceId: "w1", workspaceName: "Alpha" },
+      { id: "a2", title: "Ellis", labels: {}, status: "idle", workspaceId: "w2", workspaceName: "Beta" },
+    ],
+  });
+  const result = await handleRoute(
+    {
+      currentAgentId: "me",
+      workspaceId: "w1",
+      hostId: "h1",
+      args: "reviewer explicit",
+      selectedTargetId: "a2",
+    },
+    deps,
+  );
+  assert.equal(result.status, "routed");
+  assert.deepEqual(sent, [{ agentId: "a1", message: "explicit" }]);
+});
+
+test("a stale picker selection fails with a picker hint", async () => {
+  const { deps, sent, receipts } = makeDeps();
+  const result = await handleRoute(
+    { currentAgentId: "me", workspaceId: "w1", hostId: "h1", args: "hello", selectedTargetId: "gone" },
+    deps,
+  );
+  assert.equal(result.status, "failed");
+  assert.equal(sent.length, 0);
+  assert.match(result.error ?? "", /no longer available/);
+  assert.match(result.error ?? "", /picker/);
+  assert.equal(receipts[0].data.state, "failed");
 });

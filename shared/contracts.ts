@@ -9,6 +9,7 @@ export const routeRpc = defineRpc({
     workspaceId: z.string(),
     hostId: z.string(),
     args: z.string(),
+    selectedTargetId: z.string().nullable().optional(),
   }),
   output: RouteResultSchema,
 });

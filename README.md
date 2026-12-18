@@ -4,15 +4,25 @@ Routing and room surfaces for Paseo agents.
 
 ## Milestone 1: `/to <alias> <message>`
 
-An explicit one-shot slash command that hands a message to another agent in the
-current workspace:
+An explicit one-shot slash command that hands a message to another agent:
 
 - **Explicit routing** — nothing listens to `@mentions` or rewrites normal chat.
   Only `/to` runs plugin code; Paseo never sends the command text to the current agent.
-- **Alias resolution** — matches another agent's title or `alias` / `name` label
-  case-insensitively and exactly. The calling agent is never a target. An
-  ambiguous alias fails and lists candidates. Unknown, archived, and unreachable
-  agents fail with an error naming the alias.
+- **Target picker** — a composer pill (`To: <target>`) opens a searchable agent
+  list: agents of the current workspace first, then agents of other workspaces,
+  each row showing name, status, workspace, and whether it is in this workspace.
+  Selecting sets the target, so `/to <message>` routes without an alias; the pill
+  shows the resolved target and can clear it.
+- **Smart alias resolution** — matches another agent's title or `alias` / `name`
+  label case-insensitively: exact match first, then a unique prefix, then a
+  unique substring. The current workspace is searched first, then other
+  workspaces on the same host. The calling agent is never a target. Equal
+  candidates fail as ambiguous and list the top candidates with their
+  workspaces; nothing is guessed between them. Archived agents in other
+  workspaces are excluded, and unreachable agents are reported explicitly.
+- **Cross-workspace fallback** — when the current workspace has no match, other
+  workspaces are searched. The receipt names the target's workspace whenever it
+  differs from the current one, so routing across projects is never silent.
 - **Queued delivery** — the server sends with
   `paseo.agents.ref(agentId).send(message, { activeTurnBehavior: "queue" })`, so an
   active turn on the target is never interrupted.
@@ -21,19 +31,21 @@ current workspace:
   Each attempt is written as `pending` *before* the send, then its outcome
   (`queued` or `failed`) is appended under the same record id; readers keep the
   latest record per id. Records store the record id, timestamps, current agent,
-  workspace, host, alias, resolved target id/name, the full message body,
-  delivery state (`pending` / `queued` / `failed`), and error. A delivery can
-  never happen without a record of it.
+  workspace, host, alias, resolved target id/name/workspace, the full message
+  body, delivery state (`pending` / `queued` / `failed`), and error. A delivery
+  can never happen without a record of it.
 - **One message limit** — a message is at most 4000 characters. Longer messages
   are refused with an error naming the limit; they are never truncated, so what
   the recipient receives is exactly what the routing log stores.
 - **Timeline receipt** — appended to the *current* agent's timeline via
   `timeline.append({ type: "plugin", kind: "to-route-receipt", version: 1, ... })`.
-  Shows the recipient, state (`Queued` / `Failed` — never "done"), message
-  preview, and an action that opens the target conversation through
+  Shows the recipient (and the target's workspace when it differs), state
+  (`Queued` / `Failed` — never "done"), message preview, and an action that
+  opens the target conversation through
   `paseo://h/<serverId>/agent/<agentId>`. On failure the receipt says failed and,
   only when a routing record really exists, notes that the body was kept for
-  retry.
+  retry. When nothing matches, it lists the closest candidate names and points
+  at the target picker.
 - **Usage errors** — `/to` with a missing alias or message shows
   `Usage: /to <alias> <message>`.
 
@@ -47,13 +59,16 @@ paseo-plugin.json       plugin manifest (id: to-router)
 index.client.tsx        registers the /to slash command and receipt renderer
 index.server.ts         registers the route RPC handler
 shared/parse.ts         pure /to argument parser
-shared/resolve.ts       pure case-insensitive alias resolver
+shared/resolve.ts       pure alias resolver (exact/prefix/substring, workspaces)
 shared/receipt.ts       receipt schema, formatter, deep-link helper
 shared/contracts.ts     defineRpc contract shared by client and server
-server/store.ts         JSONL routing log + body cap
+server/store.ts         JSONL routing log (latest record per id)
 server/route.ts         pure routing orchestration (testable with fake deps)
-server/entry.ts         wires paseo.agents.list/ref/timeline to server/route
+server/entry.ts         wires paseo.agents/workspaces/timeline to server/route
 client/command.ts       slash command contribution
+client/route-target-pill.tsx  target picker pill and searchable popover
+client/picker-model.ts  pure picker row building and ordering
+client/target-selection.ts    per-agent selected target state
 client/route-receipt.tsx timeline renderer
 ```
 
@@ -78,17 +93,26 @@ absolute path):
 paseo plugin install /absolute/path/to/this/checkout
 ```
 
-Open an agent composer in a workspace that has at least one other agent, then
-type:
+Open an agent composer in a workspace that has at least one other agent. Use the
+`To:` pill above the composer to search for and select a target, then type:
+
+```
+/to <message>
+```
+
+Explicit routing still works without the pill, or with an alias when the pill has
+no selection:
 
 ```
 /to <alias> <message>
 ```
 
-The alias is a single token, matched case-insensitively and exactly against the
-target agent's title or its `alias` / `name` label. An agent with a multi-word
-title (for example `Code Reviewer`) is only reachable if it also has a one-token
-label such as `alias=reviewer`; give it a short alias label first.
+The alias is a single token, matched case-insensitively against the target
+agent's title or its `alias` / `name` label: exact first, then a unique prefix,
+then a unique substring. An agent with a multi-word title (for example
+`Code Reviewer`) is easiest to reach with a one-token label such as
+`alias=reviewer`. Agents in other workspaces are searched when this workspace has
+no match; the receipt names the other workspace.
 
 The current agent's timeline shows a routing receipt. Inspect the durable log at:
 
@@ -113,10 +137,12 @@ this checkout, reload the installed plugin with `paseo plugin reload to-router`.
 - **"queue unsupported by host" / update-host error** — older Paseo hosts reject
   `{ activeTurnBehavior: "queue" }`. Update Paseo; the plugin intentionally does
   not fall back to interrupting sends.
-- **Alias not found** — the alias is one token and must match the target agent's
-  title (or its `alias` / `name` label) exactly, ignoring case. A multi-word title
-  needs a one-token alias label to be reachable. Subagents are included in the
-  lookup; archived agents are detected and reported separately.
+- **Alias not found** — the alias is one token matched against the target
+  agent's title (or its `alias` / `name` label), ignoring case: exact first, then
+  a unique prefix, then a unique substring. A multi-word title is easiest to
+  reach with a one-token alias label. Subagents are included; archived agents in
+  the current workspace are reported separately, and archived agents elsewhere
+  are excluded. Use the `To:` pill to pick by name and workspace.
 - **Receipt doesn't open the target** — the link uses
-  `paseo://h/<serverId>/agent/<agentId>`; the target agent is on the same host
-  because routing is workspace-scoped.
+  `paseo://h/<serverId>/agent/<agentId>`; the target agent is on the same host,
+  though it may live in another workspace.

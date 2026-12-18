@@ -12,6 +12,8 @@ export interface RoutingRecord {
   alias: string;
   targetAgentId: string | null;
   targetName: string | null;
+  targetWorkspaceId: string | null;
+  targetWorkspaceName: string | null;
   message: string;
   messageLength: number;
   deliveryState: DeliveryState;

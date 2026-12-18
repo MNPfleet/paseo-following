@@ -16,6 +16,7 @@ function data(overrides: Partial<ReceiptData> = {}): ReceiptData {
     state: "queued",
     targetAgentId: "a1",
     targetName: "Reviewer",
+    targetWorkspaceName: null,
     hostId: "host-1",
     messagePreview: "hello",
     messageLength: 5,

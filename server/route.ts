@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { parseRouteArgs } from "../shared/parse";
+import { parseRouteArgs, TO_USAGE } from "../shared/parse";
 import {
   buildMessagePreview,
   MAX_MESSAGE_CHARS,
@@ -13,6 +13,7 @@ import {
   describeResolutionError,
   resolveAlias,
   type AliasAgent,
+  type AliasResolution,
 } from "../shared/resolve";
 import type { RoutingRecord } from "./store";
 
@@ -33,28 +34,15 @@ export interface RouteInput {
   workspaceId: string;
   hostId: string;
   args: string;
+  /** A target chosen in the composer picker; used when `args` carries no alias. */
+  selectedTargetId?: string | null;
 }
 
-export function toAliasAgents(
-  entries: ReadonlyArray<{
-    agent: {
-      id: string;
-      title: string | null;
-      labels?: Readonly<Record<string, string>>;
-      status: string;
-      archivedAt?: string | null;
-      providerUnavailable?: boolean;
-    };
-  }>,
-): AliasAgent[] {
-  return entries.map(({ agent }) => ({
-    id: agent.id,
-    title: agent.title,
-    labels: agent.labels ?? {},
-    status: agent.status,
-    archivedAt: agent.archivedAt ?? null,
-    providerUnavailable: agent.providerUnavailable === true,
-  }));
+interface TargetRef {
+  agentId: string;
+  name: string;
+  workspaceId: string | null;
+  workspaceName: string | null;
 }
 
 function errorMessage(error: unknown): string {
@@ -67,31 +55,34 @@ function receiptIdFor(recordId: string): string {
 }
 
 export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<RouteResult> {
-  const parsed = parseRouteArgs(input.args);
-  if (!parsed.ok) {
-    return {
-      status: "failed",
-      state: "failed",
-      recordId: null,
-      targetAgentId: null,
-      targetName: null,
-      error: parsed.error,
-      usage: true,
-      receiptAppended: null,
-    };
-  }
+  const rawArgs = input.args.trim();
+  const selectedTargetId = input.selectedTargetId?.trim() || null;
 
-  const { alias, message } = parsed;
-  if (message.length > MAX_MESSAGE_CHARS) {
-    return {
-      status: "failed",
-      state: "failed",
-      recordId: null,
-      targetAgentId: null,
-      targetName: null,
-      error: `Message is too long: ${message.length} characters; the limit is ${MAX_MESSAGE_CHARS} characters.`,
-      receiptAppended: null,
-    };
+  const usageResult = (): RouteResult => ({
+    status: "failed",
+    state: "failed",
+    recordId: null,
+    targetAgentId: null,
+    targetName: null,
+    error: TO_USAGE,
+    usage: true,
+    receiptAppended: null,
+  });
+
+  if (rawArgs.length === 0) return usageResult();
+
+  let alias = "";
+  let message = rawArgs;
+  let explicit = false;
+
+  // Without a picker selection the alias is required, so usage can be checked
+  // before any agent lookup.
+  if (!selectedTargetId) {
+    const parsed = parseRouteArgs(rawArgs);
+    if (!parsed.ok) return usageResult();
+    alias = parsed.alias;
+    message = parsed.message;
+    explicit = true;
   }
 
   const now = deps.now ?? (() => new Date().toISOString());
@@ -102,8 +93,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
 
   function recordFor(
     state: DeliveryState,
-    targetAgentId: string | null,
-    targetName: string | null,
+    target: TargetRef | null,
     error: string | null,
   ): RoutingRecord {
     return {
@@ -113,8 +103,10 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
       workspaceId: input.workspaceId,
       hostId,
       alias,
-      targetAgentId,
-      targetName,
+      targetAgentId: target?.agentId ?? null,
+      targetName: target?.name ?? null,
+      targetWorkspaceId: target?.workspaceId ?? null,
+      targetWorkspaceName: target?.workspaceName ?? null,
       message,
       messageLength: message.length,
       deliveryState: state,
@@ -133,8 +125,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
 
   async function finish(options: {
     state: ReceiptState;
-    targetAgentId: string | null;
-    targetName: string | null;
+    target: TargetRef | null;
     error: string | null;
     /** Whether a record for this attempt already exists (the pending record). */
     recordStored: boolean;
@@ -143,7 +134,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
     let recordStored = options.recordStored;
 
     const persistError = await persist(
-      recordFor(options.state, options.targetAgentId, options.targetName, options.error),
+      recordFor(options.state, options.target, options.error),
       recordStored ? "outcome" : "record",
     );
     if (persistError) {
@@ -152,12 +143,18 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
       recordStored = true;
     }
 
+    const targetWorkspaceName =
+      options.target?.workspaceId && options.target.workspaceId !== input.workspaceId
+        ? (options.target.workspaceName ?? options.target.workspaceId)
+        : null;
+
     const data: ReceiptData = {
       recordId,
       alias,
       state: options.state,
-      targetAgentId: options.targetAgentId,
-      targetName: options.targetName,
+      targetAgentId: options.target?.agentId ?? null,
+      targetName: options.target?.name ?? null,
+      targetWorkspaceName,
       hostId,
       messagePreview: buildMessagePreview(message),
       messageLength: message.length,
@@ -181,8 +178,8 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
       status: options.state === "failed" ? "failed" : "routed",
       state: options.state,
       recordId,
-      targetAgentId: options.targetAgentId,
-      targetName: options.targetName,
+      targetAgentId: options.target?.agentId ?? null,
+      targetName: options.target?.name ?? null,
       error,
       receiptAppended,
     };
@@ -194,58 +191,137 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
   } catch (listError) {
     return finish({
       state: "failed",
-      targetAgentId: null,
-      targetName: null,
+      target: null,
       error: `Could not list agents: ${errorMessage(listError)}`,
       recordStored: false,
     });
   }
 
-  // Routing is always to another agent: the caller can never be its own target.
-  const candidates = agents.filter((agent) => agent.id !== input.currentAgentId);
-  const resolution = resolveAlias(candidates, alias);
+  const resolveOptions = {
+    currentAgentId: input.currentAgentId,
+    currentWorkspaceId: input.workspaceId,
+  } as const;
+
+  if (selectedTargetId) {
+    if (rawArgs.startsWith("@")) {
+      const parsed = parseRouteArgs(rawArgs);
+      if (!parsed.ok) return usageResult();
+      alias = parsed.alias;
+      message = parsed.message;
+      explicit = true;
+    } else {
+      const split = /^(\S+)\s+([\s\S]*)$/.exec(rawArgs);
+      const head = split?.[1].replace(/^@+/, "") ?? "";
+      const rest = split?.[2].trim() ?? "";
+      // A leading token that strongly names an agent is explicit routing;
+      // otherwise the whole text is the message for the selected target.
+      if (head && rest) {
+        const strong = resolveAlias(agents, head, { ...resolveOptions, maxMatch: "prefix" });
+        if (strong.kind !== "not_found") {
+          alias = head;
+          message = rest;
+          explicit = true;
+        }
+      }
+    }
+  }
+
+  if (message.length > MAX_MESSAGE_CHARS) {
+    return {
+      status: "failed",
+      state: "failed",
+      recordId: null,
+      targetAgentId: null,
+      targetName: null,
+      error: `Message is too long: ${message.length} characters; the limit is ${MAX_MESSAGE_CHARS} characters.`,
+      receiptAppended: null,
+    };
+  }
+
+  let resolution: AliasResolution;
+  if (explicit) {
+    resolution = resolveAlias(agents, alias, resolveOptions);
+  } else {
+    const selected = agents.find((agent) => agent.id === selectedTargetId);
+    if (!selected) {
+      return finish({
+        state: "failed",
+        target: null,
+        error: `The selected target (${selectedTargetId}) is no longer available. Pick another agent from the /to target picker.`,
+        recordStored: false,
+      });
+    }
+    const name = agentDisplayName(selected);
+    if (selected.id === input.currentAgentId) {
+      return finish({
+        state: "failed",
+        target: null,
+        error: "You cannot route a message to yourself. Pick another agent from the /to target picker.",
+        recordStored: false,
+      });
+    }
+    alias = name;
+    if (selected.archivedAt) {
+      return finish({
+        state: "failed",
+        target: null,
+        error: `The selected target "${name}" is archived. Pick another agent from the /to target picker.`,
+        recordStored: false,
+      });
+    }
+    if (selected.providerUnavailable === true || selected.status === "closed") {
+      return finish({
+        state: "failed",
+        target: { agentId: selected.id, name, workspaceId: selected.workspaceId ?? null, workspaceName: selected.workspaceName ?? null },
+        error: `Agent "${name}" is unreachable right now.`,
+        recordStored: false,
+      });
+    }
+    resolution = { kind: "matched", alias, agent: selected, name, match: "exact" };
+  }
+
   if (resolution.kind !== "matched") {
     return finish({
       state: "failed",
-      targetAgentId: null,
-      targetName: null,
+      target: null,
       error: describeResolutionError(resolution),
       recordStored: false,
     });
   }
 
-  const targetName = resolution.name || agentDisplayName(resolution.agent);
-  const targetAgentId = resolution.agent.id;
+  const target: TargetRef = {
+    agentId: resolution.agent.id,
+    name: resolution.name || agentDisplayName(resolution.agent),
+    workspaceId: resolution.agent.workspaceId ?? null,
+    workspaceName: resolution.agent.workspaceName ?? null,
+  };
 
   // Persist the pending attempt before sending so a delivery can never happen
   // without a record of it, then append the outcome under the same id.
-  const pendingError = await persist(recordFor("pending", targetAgentId, targetName, null), "record");
+  const pendingError = await persist(recordFor("pending", target, null), "record");
   if (pendingError) {
     return finish({
       state: "failed",
-      targetAgentId,
-      targetName,
+      target,
       error: `${pendingError} Message was not delivered.`,
       recordStored: false,
     });
   }
 
   try {
-    await deps.send(targetAgentId, message);
+    await deps.send(target.agentId, message);
   } catch (sendError) {
     return finish({
       state: "failed",
-      targetAgentId,
-      targetName,
-      error: `Delivery to ${targetName} failed: ${errorMessage(sendError)}`,
+      target,
+      error: `Delivery to ${target.name} failed: ${errorMessage(sendError)}`,
       recordStored: true,
     });
   }
 
   return finish({
     state: "queued",
-    targetAgentId,
-    targetName,
+    target,
     error: null,
     recordStored: true,
   });
