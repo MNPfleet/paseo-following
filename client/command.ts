@@ -19,8 +19,13 @@ export function registerToCommand(client: PluginClientContext): void {
         hostId: workspace.hostId,
         args,
       });
-      if (result.usage && result.error) {
-        throw new Error(result.error);
+      if (result.error) {
+        const receiptNote =
+          result.receiptAppended === false ? " The timeline receipt was not shown." : "";
+        throw new Error(`${result.error}${receiptNote}`);
+      }
+      if (result.receiptAppended === false) {
+        throw new Error("Routed, but the timeline receipt was not shown.");
       }
     },
   });

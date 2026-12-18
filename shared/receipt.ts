@@ -2,15 +2,25 @@ import { z } from "zod";
 
 export const RECEIPT_KIND = "to-route-receipt";
 export const RECEIPT_VERSION = 1;
-export const MAX_STORED_BODY_CHARS = 4000;
 
-export const DeliveryStateSchema = z.enum(["accepted", "queued", "failed"]);
+/**
+ * One limit for both delivery and storage: a longer message is refused, never
+ * silently truncated, so what the recipient gets is exactly what the log keeps.
+ */
+export const MAX_MESSAGE_CHARS = 4000;
+
+/** Delivery states a routing record can hold; `pending` is written before the send. */
+export const DeliveryStateSchema = z.enum(["pending", "queued", "failed"]);
 export type DeliveryState = z.infer<typeof DeliveryStateSchema>;
+
+/** Receipts only ever describe a completed attempt. */
+export const ReceiptStateSchema = z.enum(["queued", "failed"]);
+export type ReceiptState = z.infer<typeof ReceiptStateSchema>;
 
 export const ReceiptDataSchema = z.object({
   recordId: z.string(),
   alias: z.string(),
-  state: DeliveryStateSchema,
+  state: ReceiptStateSchema,
   targetAgentId: z.string().nullable(),
   targetName: z.string().nullable(),
   hostId: z.string().nullable(),
@@ -24,12 +34,14 @@ export type ReceiptData = z.infer<typeof ReceiptDataSchema>;
 
 export const RouteResultSchema = z.object({
   status: z.enum(["routed", "failed"]),
-  state: DeliveryStateSchema,
+  state: ReceiptStateSchema,
   recordId: z.string().nullable(),
   targetAgentId: z.string().nullable(),
   targetName: z.string().nullable(),
   error: z.string().nullable(),
   usage: z.boolean().optional(),
+  /** true/false when a receipt append was attempted; null when none was attempted. */
+  receiptAppended: z.boolean().nullable(),
 });
 export type RouteResult = z.infer<typeof RouteResultSchema>;
 
@@ -51,19 +63,17 @@ export interface FormattedReceipt {
 
 /**
  * Pure presentation model for a routing receipt. Delivery states are limited to
- * accepted/queued/failed — a receipt never claims the target finished the work.
+ * queued/failed — a receipt never claims the target finished the work.
  */
 export function formatReceipt(data: ReceiptData): FormattedReceipt {
   const recipient = data.targetName ?? data.alias;
-  const stateLabel = data.state === "queued" ? "Queued" : data.state === "accepted" ? "Accepted" : "Failed";
+  const stateLabel = data.state === "queued" ? "Queued" : "Failed";
   const title =
     data.state === "failed"
       ? `Could not route to ${recipient}`
       : `Routed to ${recipient}`;
   const detail =
-    data.state === "failed" && data.error
-      ? data.error
-      : `${stateLabel} for delivery · ${data.messageLength} character${data.messageLength === 1 ? "" : "s"}`;
+    data.error ?? `${stateLabel} for delivery · ${data.messageLength} character${data.messageLength === 1 ? "" : "s"}`;
   const footer =
     data.state === "failed" && data.bodyStored
       ? "Message body was kept in the routing log for retry."

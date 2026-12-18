@@ -1,7 +1,7 @@
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { MAX_STORED_BODY_CHARS, type DeliveryState } from "../shared/receipt";
+import type { DeliveryState } from "../shared/receipt";
 
 export interface RoutingRecord {
   id: string;
@@ -14,7 +14,6 @@ export interface RoutingRecord {
   targetName: string | null;
   message: string;
   messageLength: number;
-  bodyTruncated: boolean;
   deliveryState: DeliveryState;
   error: string | null;
 }
@@ -36,21 +35,15 @@ export function resolveRoutingLogPath(
   return path.join(resolvePaseoHome(env, homeDir), "plugin-data", "to-router", "routing-records.jsonl");
 }
 
-export function capStoredBody(
-  message: string,
-  maxChars: number = MAX_STORED_BODY_CHARS,
-): { message: string; bodyTruncated: boolean } {
-  if (message.length <= maxChars) {
-    return { message, bodyTruncated: false };
-  }
-  return { message: message.slice(0, maxChars), bodyTruncated: true };
-}
-
 export async function appendRoutingRecord(filePath: string, record: RoutingRecord): Promise<void> {
   await mkdir(path.dirname(filePath), { recursive: true });
   await appendFile(filePath, `${JSON.stringify(record)}\n`, "utf8");
 }
 
+/**
+ * Reads the routing log, keeping only the latest record per id: an attempt is
+ * written as `pending` before the send and then superseded by its outcome.
+ */
 export async function readRoutingRecords(filePath: string): Promise<RoutingRecord[]> {
   let content: string;
   try {
@@ -59,15 +52,16 @@ export async function readRoutingRecords(filePath: string): Promise<RoutingRecor
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
-  const records: RoutingRecord[] = [];
+  const latestById = new Map<string, RoutingRecord>();
   for (const line of content.split("\n")) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     try {
-      records.push(JSON.parse(trimmed) as RoutingRecord);
+      const record = JSON.parse(trimmed) as RoutingRecord;
+      latestById.set(record.id, record);
     } catch {
       // Skip a corrupt line rather than losing the rest of the log.
     }
   }
-  return records;
+  return [...latestById.values()];
 }

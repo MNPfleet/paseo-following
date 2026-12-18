@@ -9,23 +9,31 @@ current workspace:
 
 - **Explicit routing** — nothing listens to `@mentions` or rewrites normal chat.
   Only `/to` runs plugin code; Paseo never sends the command text to the current agent.
-- **Alias resolution** — matches the target agent's title or `alias` / `name` label
-  case-insensitively and exactly. An ambiguous alias fails and lists candidates.
-  Unknown, archived, and unreachable agents fail with an error naming the alias.
+- **Alias resolution** — matches another agent's title or `alias` / `name` label
+  case-insensitively and exactly. The calling agent is never a target. An
+  ambiguous alias fails and lists candidates. Unknown, archived, and unreachable
+  agents fail with an error naming the alias.
 - **Queued delivery** — the server sends with
   `paseo.agents.ref(agentId).send(message, { activeTurnBehavior: "queue" })`, so an
   active turn on the target is never interrupted.
-- **Durable routing record** — one JSONL record per attempt under
+- **Durable routing record** — JSONL records under
   `$PASEO_HOME/plugin-data/to-router/routing-records.jsonl` (default `~/.paseo`).
-  Stores record id, timestamps, current agent, workspace, host, alias, resolved
-  target id/name, message body (capped at 4000 characters), delivery state
-  (`accepted` / `queued` / `failed`), and error.
+  Each attempt is written as `pending` *before* the send, then its outcome
+  (`queued` or `failed`) is appended under the same record id; readers keep the
+  latest record per id. Records store the record id, timestamps, current agent,
+  workspace, host, alias, resolved target id/name, the full message body,
+  delivery state (`pending` / `queued` / `failed`), and error. A delivery can
+  never happen without a record of it.
+- **One message limit** — a message is at most 4000 characters. Longer messages
+  are refused with an error naming the limit; they are never truncated, so what
+  the recipient receives is exactly what the routing log stores.
 - **Timeline receipt** — appended to the *current* agent's timeline via
   `timeline.append({ type: "plugin", kind: "to-route-receipt", version: 1, ... })`.
-  Shows the recipient, state (`Queued` / `Accepted` / `Failed` — never "done"),
-  message preview, and an action that opens the target conversation through
-  `paseo://h/<serverId>/agent/<agentId>`. On failure the receipt says failed and
-  notes that the body was kept in the routing log for retry.
+  Shows the recipient, state (`Queued` / `Failed` — never "done"), message
+  preview, and an action that opens the target conversation through
+  `paseo://h/<serverId>/agent/<agentId>`. On failure the receipt says failed and,
+  only when a routing record really exists, notes that the body was kept for
+  retry.
 - **Usage errors** — `/to` with a missing alias or message shows
   `Usage: /to <alias> <message>`.
 
@@ -58,7 +66,8 @@ npm test
 ```
 
 Tests use Node's test runner via `tsx` and cover the parser, alias resolution,
-receipt formatting, routing handler states, and the routing log.
+receipt formatting, routing handler states, the client command's error
+surfacing, the real SDK wiring in `server/entry.ts`, and the routing log.
 
 ## Trying it locally
 
