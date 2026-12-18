@@ -368,3 +368,25 @@ test("a stale picker selection fails with a picker hint", async () => {
   assert.match(result.error ?? "", /picker/);
   assert.equal(receipts[0].data.state, "failed");
 });
+
+test("a forced picker target ignores an alias-like first token", async () => {
+  const { deps, sent } = makeDeps({
+    listAgents: async () => [
+      { id: "a1", title: "Reviewer", labels: {}, status: "idle", workspaceId: "w1", workspaceName: "Alpha" },
+      { id: "a2", title: "Ellis", labels: {}, status: "idle", workspaceId: "w2", workspaceName: "Beta" },
+    ],
+  });
+  const result = await handleRoute(
+    {
+      currentAgentId: "me",
+      workspaceId: "w1",
+      hostId: "h1",
+      args: "reviewer is the message",
+      selectedTargetId: "a2",
+      forceSelectedTarget: true,
+    },
+    deps,
+  );
+  assert.equal(result.status, "routed");
+  assert.deepEqual(sent, [{ agentId: "a2", message: "reviewer is the message" }]);
+});

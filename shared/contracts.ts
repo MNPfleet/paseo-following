@@ -11,6 +11,7 @@ export const routeRpc = defineRpc({
     hostId: z.string(),
     args: z.string(),
     selectedTargetId: z.string().nullable().optional(),
+    forceSelectedTarget: z.boolean().optional(),
   }),
   output: RouteResultSchema,
 });

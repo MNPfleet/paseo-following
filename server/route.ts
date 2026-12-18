@@ -36,6 +36,8 @@ export interface RouteInput {
   args: string;
   /** A target chosen in the composer picker; used when `args` carries no alias. */
   selectedTargetId?: string | null;
+  /** The picker/room selection wins even when the message starts with an agent-like token. */
+  forceSelectedTarget?: boolean;
 }
 
 interface TargetRef {
@@ -202,7 +204,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
     currentWorkspaceId: input.workspaceId,
   } as const;
 
-  if (selectedTargetId) {
+  if (selectedTargetId && !input.forceSelectedTarget) {
     if (rawArgs.startsWith("@")) {
       const parsed = parseRouteArgs(rawArgs);
       if (!parsed.ok) return usageResult();
