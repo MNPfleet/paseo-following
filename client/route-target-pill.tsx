@@ -17,6 +17,8 @@ import {
 import {
   buildPickerGroups,
   flattenPickerRows,
+  groupPickerSections,
+  pickerEmptyState,
   formatRelativeTime,
   replyTargetFor,
   rowSeat,
@@ -105,10 +107,43 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
       ),
     [agents, workspaceId, includeAll, agentId, query],
   );
-  const rows = useMemo(
-    () => flattenPickerRows(groups, expanded, 20, quickReply),
-    [groups, expanded, quickReply],
+  const sections = useMemo(
+    () => groupPickerSections(groups, workspaceId),
+    [groups, workspaceId],
   );
+  const rows = useMemo(
+    () => flattenPickerRows(sections, expanded, 20, quickReply),
+    [sections, expanded, quickReply],
+  );
+  const displayRows = useMemo(() => {
+    const items: Array<
+      | { kind: "header"; workspaceId: string | null; workspaceName: string; isCurrent: boolean }
+      | { kind: "row"; row: PickerRow; index: number }
+    > = [];
+    let previousWorkspace: string | null | undefined;
+    rows.forEach((row, index) => {
+      if (includeAll && row.kind !== "reply") {
+        const workspaceIdOfRow =
+          row.kind === "group" ? row.group.primary.workspaceId : row.seat.workspaceId;
+        if (workspaceIdOfRow !== previousWorkspace) {
+          const workspaceName =
+            (row.kind === "group"
+              ? row.group.primary.workspaceName
+              : row.seat.workspaceName) ?? "Unknown workspace";
+          items.push({
+            kind: "header",
+            workspaceId: workspaceIdOfRow,
+            workspaceName,
+            isCurrent: workspaceIdOfRow === workspaceId,
+          });
+          previousWorkspace = workspaceIdOfRow;
+        }
+      }
+      items.push({ kind: "row", row, index });
+    });
+    return items;
+  }, [rows, includeAll, workspaceId]);
+  const emptyState = pickerEmptyState(includeAll, query);
 
   useEffect(() => {
     setHighlight(0);
@@ -132,9 +167,12 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
     const seat = group?.seats.find((candidate) => candidate.agentId === remembered);
     if (!seat) return;
     if (!getSelectedTarget(agentId)) setSelectedTarget(agentId, seat);
-    const rowIndex = flattenPickerRows(all, new Set(), 20, quickReply).findIndex(
-      (row) => row.kind === "group" && row.group.key === group?.key,
-    );
+    const rowIndex = flattenPickerRows(
+      groupPickerSections(all, workspaceId),
+      new Set(),
+      20,
+      quickReply,
+    ).findIndex((row) => row.kind === "group" && row.group.key === group?.key);
     if (rowIndex >= 0) setHighlight(rowIndex);
   }, [loading, settings, agents, workspaceId, agentId, quickReply]);
 
@@ -320,9 +358,49 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
       ) : error ? (
         <Text style={{ color: theme.colors.statusDanger }}>{error}</Text>
       ) : rows.length === 0 ? (
-        <Text style={muted}>No agents match.</Text>
+        <View style={{ gap: 8, paddingVertical: 4 }}>
+          <Text style={muted}>{emptyState.message}</Text>
+          {emptyState.actionLabel ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setIncludeAll(true)}
+              style={{
+                alignSelf: "flex-start",
+                paddingVertical: 8,
+                paddingHorizontal: 12,
+                borderRadius: 8,
+                backgroundColor: theme.colors.accent,
+              }}
+            >
+              <Text style={{ color: theme.colors.accentForeground, fontWeight: "600" }}>
+                {emptyState.actionLabel}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : (
-        <ScrollView style={{ flex: 1, minHeight: 0 }}>{rows.map(renderRow)}</ScrollView>
+        <ScrollView style={{ flex: 1, minHeight: 0 }}>
+          {displayRows.map((item, index) =>
+            item.kind === "header" ? (
+              <Text
+                key={`workspace:${item.workspaceId ?? "unknown"}:${index}`}
+                style={{
+                  color: theme.colors.foregroundMuted,
+                  fontSize: 12,
+                  fontWeight: "600",
+                  paddingTop: 8,
+                  paddingBottom: 2,
+                  paddingHorizontal: 8,
+                }}
+              >
+                {item.workspaceName}
+                {item.isCurrent ? " · this workspace" : ""}
+              </Text>
+            ) : (
+              renderRow(item.row, item.index)
+            ),
+          )}
+        </ScrollView>
       )}
       {selected ? (
         <Pressable

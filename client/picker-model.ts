@@ -31,6 +31,18 @@ export type PickerRow =
   | { kind: "group"; group: PickerTargetGroup }
   | { kind: "seat"; group: PickerTargetGroup; seat: PickerAgentSeat };
 
+export interface PickerSection {
+  workspaceId: string | null;
+  workspaceName: string | null;
+  isCurrent: boolean;
+  groups: PickerTargetGroup[];
+}
+
+export interface PickerEmptyState {
+  message: string;
+  actionLabel: string | null;
+}
+
 export interface PickerFilterOptions {
   currentWorkspaceId: string;
   includeAllWorkspaces: boolean;
@@ -139,23 +151,64 @@ export function buildPickerGroups(
   );
 }
 
-/** Flattens groups (and expanded seats) into at most `limit` keyboard-navigable rows. */
-export function flattenPickerRows(
+/** Groups name-deduped rows by workspace, current workspace first. */
+export function groupPickerSections(
   groups: readonly PickerTargetGroup[],
+  currentWorkspaceId: string,
+): PickerSection[] {
+  const sections = new Map<string, PickerSection>();
+  for (const group of groups) {
+    const workspaceId = group.primary.workspaceId;
+    const key = workspaceId ?? "__unknown__";
+    let section = sections.get(key);
+    if (!section) {
+      section = {
+        workspaceId,
+        workspaceName: group.primary.workspaceName,
+        isCurrent: workspaceId === currentWorkspaceId,
+        groups: [],
+      };
+      sections.set(key, section);
+    }
+    section.groups.push(group);
+  }
+  return [...sections.values()].sort(
+    (a, b) =>
+      Number(b.isCurrent) - Number(a.isCurrent) ||
+      (a.workspaceName ?? "").localeCompare(b.workspaceName ?? ""),
+  );
+}
+
+/** Flattens sections (and expanded seats) into at most `limit` keyboard-navigable rows. */
+export function flattenPickerRows(
+  sections: readonly PickerSection[],
   expandedKeys: ReadonlySet<string>,
   limit = 20,
   quickReply: PickerAgentSeat | null = null,
 ): PickerRow[] {
   const rows: PickerRow[] = [];
   if (quickReply) rows.push({ kind: "reply", seat: quickReply });
-  for (const group of groups) {
-    rows.push({ kind: "group", group });
-    if (expandedKeys.has(group.key)) {
-      for (const seat of group.seats) rows.push({ kind: "seat", group, seat });
+  for (const section of sections) {
+    for (const group of section.groups) {
+      rows.push({ kind: "group", group });
+      if (expandedKeys.has(group.key)) {
+        for (const seat of group.seats) rows.push({ kind: "seat", group, seat });
+      }
+      if (rows.length >= limit) return rows.slice(0, limit);
     }
-    if (rows.length >= limit) break;
   }
   return rows.slice(0, limit);
+}
+
+/** What the empty list says, with a one-tap escape from the workspace-only scope. */
+export function pickerEmptyState(includeAll: boolean, query = ""): PickerEmptyState {
+  if (!includeAll && query.trim().length === 0) {
+    return {
+      message: "No other open agents in this workspace.",
+      actionLabel: "Show agents from all workspaces",
+    };
+  }
+  return { message: "No agents match.", actionLabel: null };
 }
 
 export function rowSeat(row: PickerRow): PickerAgentSeat {

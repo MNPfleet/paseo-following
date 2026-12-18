@@ -7,6 +7,8 @@ import {
   flattenPickerRows,
   formatRelativeTime,
   groupPickerAgents,
+  groupPickerSections,
+  pickerEmptyState,
   replyTargetFor,
   toggleIncludeAll,
   topPickerPick,
@@ -85,7 +87,7 @@ test("the top row is the most recent group's primary seat", () => {
     agent({ id: "older", title: "Older", lastUserMessageAt: "2026-01-01T00:00:00Z" }),
     agent({ id: "newer", title: "Newer", lastUserMessageAt: "2026-01-02T00:00:00Z" }),
   ]);
-  const rows = flattenPickerRows(groups, new Set());
+  const rows = flattenPickerRows(groupPickerSections(groups, "w1"), new Set());
   assert.equal(rows[0].kind, "group");
   assert.equal(topPickerPick(rows)?.agentId, "newer");
 });
@@ -100,7 +102,7 @@ test("expanded seats are rows and the list is capped at 20", () => {
   ]);
   const key = groups.find((group) => group.name === "Same")?.key;
   assert.ok(key);
-  const rows = flattenPickerRows(groups, new Set([key]));
+  const rows = flattenPickerRows(groupPickerSections(groups, "w1"), new Set([key]));
   assert.equal(rows.length, 20);
   assert.equal(rows[1].kind, "seat");
 });
@@ -132,7 +134,7 @@ test("the quick reply row appears only for an active parent", () => {
 
 test("the quick reply row is the first keyboard row when present", () => {
   const groups = groupPickerAgents([agent({ id: "a1", title: "Ellis" })]);
-  const rows = flattenPickerRows(groups, new Set(), 20, parentSeat);
+  const rows = flattenPickerRows(groupPickerSections(groups, "w1"), new Set(), 20, parentSeat);
   assert.equal(rows[0].kind, "reply");
   assert.equal(topPickerPick(rows)?.agentId, "parent");
 });
@@ -140,4 +142,26 @@ test("the quick reply row is the first keyboard row when present", () => {
 test("pressing the workspace-scope row flips the toggle", () => {
   assert.equal(toggleIncludeAll(false), true);
   assert.equal(toggleIncludeAll(true), false);
+});
+
+test("the empty state explains the workspace scope and offers a one-tap switch", () => {
+  const empty = pickerEmptyState(false, "");
+  assert.equal(empty.message, "No other open agents in this workspace.");
+  assert.equal(empty.actionLabel, "Show agents from all workspaces");
+  assert.equal(toggleIncludeAll(false), true);
+
+  assert.deepEqual(pickerEmptyState(true, ""), { message: "No agents match.", actionLabel: null });
+  assert.deepEqual(pickerEmptyState(false, "zzz"), { message: "No agents match.", actionLabel: null });
+});
+
+test("sections put the current workspace first and label the others", () => {
+  const groups = groupPickerAgents([
+    agent({ id: "b1", title: "Beta Agent", workspaceId: "w2", workspaceName: "Beta" }),
+    agent({ id: "a1", title: "Alpha Agent", workspaceId: "w1", workspaceName: "Alpha" }),
+    agent({ id: "b2", title: "Beta Two", workspaceId: "w2", workspaceName: "Beta" }),
+  ]);
+  const sections = groupPickerSections(groups, "w1");
+  assert.deepEqual(sections.map((section) => section.workspaceName), ["Alpha", "Beta"]);
+  assert.equal(sections[0].isCurrent, true);
+  assert.equal(sections[1].groups.length, 2);
 });

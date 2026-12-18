@@ -11,7 +11,9 @@ An explicit one-shot slash command that hands a message to another agent:
 - **Target picker** — a composer pill (`To: <target>`) opens a keyboard-first
   picker. By default it lists only non-closed agents in this workspace (archived
   excluded). An explicit **Include all workspaces** toggle adds agents from other
-  workspaces, each labeled with its workspace name. Rows are deduplicated by
+  workspaces, grouped under workspace headings with the current workspace first.
+  When the workspace list is empty, a one-tap **Show agents from all workspaces**
+  action switches scope. Rows are deduplicated by
   agent name: the most recently active seat (`lastUserMessageAt`) represents the
   group, showing the seat count, a relative recency such as `2h ago`, and the
   workspace; expanding a row lets you pick a specific seat. Typing filters the
