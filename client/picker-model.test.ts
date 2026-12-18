@@ -8,6 +8,7 @@ import {
   formatRelativeTime,
   groupPickerAgents,
   replyTargetFor,
+  toggleIncludeAll,
   topPickerPick,
   type PickerAgentSeat,
 } from "./picker-model";
@@ -134,4 +135,9 @@ test("the quick reply row is the first keyboard row when present", () => {
   const rows = flattenPickerRows(groups, new Set(), 20, parentSeat);
   assert.equal(rows[0].kind, "reply");
   assert.equal(topPickerPick(rows)?.agentId, "parent");
+});
+
+test("pressing the workspace-scope row flips the toggle", () => {
+  assert.equal(toggleIncludeAll(false), true);
+  assert.equal(toggleIncludeAll(true), false);
 });

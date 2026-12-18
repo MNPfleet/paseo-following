@@ -3,7 +3,7 @@ import type {
   PluginComposerPillPopoverProps,
 } from "@getpaseo/plugin/client";
 import { useAgent, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
-import { ComposerPill, ScrollView, TextInput, Toggle } from "@getpaseo/plugin/client/ui";
+import { ComposerPill, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import { settingsRpc } from "@getpaseo/plugin";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -20,6 +20,7 @@ import {
   formatRelativeTime,
   replyTargetFor,
   rowSeat,
+  toggleIncludeAll,
   type PickerAgentSeat,
   type PickerRow,
 } from "./picker-model";
@@ -247,7 +248,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
   };
 
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ flex: 1, minHeight: 0, gap: 10 }}>
       <TextInput
         value={query}
         onChangeText={setQuery}
@@ -263,12 +264,57 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
           paddingVertical: 8,
         }}
       />
-      <Toggle
-        title="Include all workspaces"
-        icon="layers"
-        value={includeAll}
-        onValueChange={({ value }) => setIncludeAll(value)}
-      />
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel="Include all workspaces"
+        accessibilityState={{ checked: includeAll }}
+        onPress={() => setIncludeAll((current) => toggleIncludeAll(current))}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          paddingVertical: 8,
+          paddingHorizontal: 10,
+          borderWidth: 1,
+          borderColor: theme.colors.border,
+          borderRadius: 8,
+          backgroundColor: theme.colors.surface1,
+        }}
+      >
+        <View style={{ flexShrink: 1 }}>
+          <Text style={{ color: theme.colors.foreground, fontWeight: "600" }}>
+            Include all workspaces
+          </Text>
+          <Text style={[muted, { fontSize: 12 }]}>
+            {includeAll ? "Showing agents from every workspace" : "Showing this workspace only"}
+          </Text>
+        </View>
+        <View
+          style={{
+            width: 38,
+            height: 22,
+            borderRadius: 11,
+            padding: 2,
+            justifyContent: "center",
+            alignItems: includeAll ? "flex-end" : "flex-start",
+            backgroundColor: includeAll ? theme.colors.accent : theme.colors.surface2,
+            borderWidth: 1,
+            borderColor: includeAll ? theme.colors.accent : theme.colors.border,
+          }}
+        >
+          <View
+            style={{
+              width: 16,
+              height: 16,
+              borderRadius: 8,
+              backgroundColor: includeAll
+                ? theme.colors.accentForeground
+                : theme.colors.foregroundMuted,
+            }}
+          />
+        </View>
+      </Pressable>
       {loading ? (
         <Text style={muted}>Loading agents…</Text>
       ) : error ? (
@@ -276,7 +322,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
       ) : rows.length === 0 ? (
         <Text style={muted}>No agents match.</Text>
       ) : (
-        <ScrollView style={{ maxHeight: 360 }}>{rows.map(renderRow)}</ScrollView>
+        <ScrollView style={{ flex: 1, minHeight: 0 }}>{rows.map(renderRow)}</ScrollView>
       )}
       {selected ? (
         <Pressable
