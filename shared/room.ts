@@ -33,6 +33,16 @@ function updateRoom(
   };
 }
 
+export function upsertRoom(store: RoomStore, room: Room): RoomStore {
+  const exists = store.rooms.some((candidate) => candidate.id === room.id);
+  return {
+    ...store,
+    rooms: exists
+      ? store.rooms.map((candidate) => (candidate.id === room.id ? room : candidate))
+      : [...store.rooms, room],
+  };
+}
+
 export function listRooms(store: RoomStore, workspaceId: string): Room[] {
   return store.rooms
     .filter((room) => room.workspaceId === workspaceId)

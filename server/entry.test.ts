@@ -15,11 +15,11 @@ test("entry wires the real SDK list/send/timeline calls into the route handler",
   const previousHome = process.env.PASEO_HOME;
   process.env.PASEO_HOME = dir;
   try {
-    const captured: { handler?: Handler } = {};
+    const captured = new Map<string, Handler>();
     const registeredSettings: Array<{ id: string }> = [];
     const server = {
-      handle: (_contract: unknown, handler: Handler) => {
-        captured.handler = handler;
+      handle: (contract: { name?: string }, handler: Handler) => {
+        if (contract.name) captured.set(contract.name, handler);
       },
       registerSettings: (definition: { id: string }) => {
         registeredSettings.push(definition);
@@ -30,7 +30,11 @@ test("entry wires the real SDK list/send/timeline calls into the route handler",
       },
     } as unknown as PluginServerContext;
     contribute(server);
-    assert.ok(captured.handler);
+    const routeHandler = captured.get("to.route");
+    assert.ok(routeHandler);
+    assert.ok(captured.has("room.list"));
+    assert.ok(captured.has("room.save"));
+    assert.ok(captured.has("room.delete"));
     assert.equal(registeredSettings[0]?.id, "to-router-picker");
 
     const listCalls: unknown[] = [];
@@ -75,7 +79,7 @@ test("entry wires the real SDK list/send/timeline calls into the route handler",
       },
     } as unknown as PluginHandlerContext["paseo"];
 
-    const outcome = (await captured.handler(
+    const outcome = (await routeHandler(
       { currentAgentId: "me", workspaceId: "w1", hostId: "h1", args: "rev hello there" },
       { paseo },
     )) as RouteResult;
