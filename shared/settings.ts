@@ -11,7 +11,8 @@ export type PickerSettingsValues = z.infer<typeof PickerSettingsSchema>;
 
 export const pickerSettings = defineSettings({
   id: PICKER_SETTINGS_ID,
-  scope: "device",
+  // Recents live with the daemon that owns the routing log, not on one client device.
+  scope: "host",
   version: 1,
   schema: PickerSettingsSchema,
 });
