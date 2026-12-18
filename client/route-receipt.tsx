@@ -1,4 +1,5 @@
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
+import { useAgent } from "@getpaseo/plugin/client";
 import { useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
 import {
@@ -10,7 +11,11 @@ import { openExternal } from "./web";
 
 export function RouteReceipt({ item, theme, host }: PluginTimelineItemProps<ReceiptData>) {
   const data = item.data;
-  const view = formatReceipt(data);
+  const liveTarget = useAgent(data.targetAgentId ?? "");
+  const view = formatReceipt(
+    data,
+    liveTarget ? { status: liveTarget.status, lastActivityAt: liveTarget.lastActivityAt } : null,
+  );
   const styles = useMemo(
     () => ({
       card: {
@@ -30,9 +35,15 @@ export function RouteReceipt({ item, theme, host }: PluginTimelineItemProps<Rece
       title: { color: theme.colors.foreground, fontWeight: "600" as const, flexShrink: 1 },
       state: {
         color:
-          data.state === "failed"
+          view.stateCode === "failed" ||
+          view.stateCode === "error" ||
+          view.stateCode === "unreachable"
             ? theme.colors.statusDanger
-            : theme.colors.statusSuccess,
+            : view.stateCode === "working" || view.stateCode === "starting"
+              ? theme.colors.statusWarning
+              : view.stateCode === "idle"
+                ? theme.colors.statusSuccess
+                : theme.colors.foregroundMuted,
         fontWeight: "600" as const,
       },
       detail: { color: theme.colors.foregroundMuted },
@@ -48,7 +59,7 @@ export function RouteReceipt({ item, theme, host }: PluginTimelineItemProps<Rece
       },
       buttonText: { color: theme.colors.accentForeground, fontWeight: "600" as const },
     }),
-    [theme, data.state],
+    [theme, view.stateCode],
   );
 
   const targetAgentId = data.targetAgentId;

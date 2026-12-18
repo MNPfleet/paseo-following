@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   buildMessagePreview,
   DeliveryStateSchema,
+  deriveReceiptState,
   formatReceipt,
   receiptDeepLink,
   ReceiptStateSchema,
@@ -75,4 +76,51 @@ test("deep link uses host server id and agent id", () => {
     receiptDeepLink("host-1", "agent/2"),
     "paseo://h/host-1/agent/agent%2F2",
   );
+});
+
+test("live target state progresses Queued -> Working -> Idle without claiming completion", () => {
+  const queued = data({ state: "queued" });
+  const queuedView = deriveReceiptState(queued, null);
+  assert.equal(queuedView.label, "Queued");
+
+  const working = deriveReceiptState(queued, {
+    status: "running",
+    lastActivityAt: "2026-01-01T00:01:00.000Z",
+  });
+  assert.equal(working.label, "Working");
+
+  const idle = deriveReceiptState(queued, {
+    status: "idle",
+    lastActivityAt: "2026-01-01T00:02:00.000Z",
+  });
+  assert.equal(idle.label, "Idle");
+
+  const stillQueued = deriveReceiptState(queued, {
+    status: "idle",
+    lastActivityAt: "2025-12-31T23:59:00.000Z",
+  });
+  assert.equal(stillQueued.label, "Queued");
+
+  for (const state of [queuedView, working, idle, stillQueued]) {
+    assert.doesNotMatch(state.label, /done|answered|complete/i);
+  }
+});
+
+test("live target errors are honest, and a failed receipt stays failed", () => {
+  assert.equal(deriveReceiptState(data(), { status: "initializing" }).label, "Starting");
+  assert.equal(deriveReceiptState(data(), { status: "error" }).label, "Error");
+  assert.equal(deriveReceiptState(data(), { status: "closed" }).label, "Unreachable");
+  assert.equal(
+    deriveReceiptState(
+      data({ state: "failed", error: "No agent" }),
+      { status: "running", lastActivityAt: "2026-01-01T00:02:00.000Z" },
+    ).label,
+    "Failed",
+  );
+});
+
+test("queued wording says the message will be delivered, not that it was", () => {
+  const view = formatReceipt(data({ state: "queued" }));
+  assert.match(view.footer ?? "", /will be delivered/);
+  assert.doesNotMatch(view.footer ?? "", /^(?!.*will be).*delivered/i);
 });

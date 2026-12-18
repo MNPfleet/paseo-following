@@ -55,41 +55,130 @@ export function buildMessagePreview(message: string, max = RECEIPT_PREVIEW_CHARS
   return `${collapsed.slice(0, Math.max(0, max - 1))}…`;
 }
 
+/** What the target agent is doing right now, read from the live client state. */
+export interface LiveTargetState {
+  status: string;
+  lastActivityAt?: string | null;
+}
+
+export type ReceiptStateCode =
+  | "queued"
+  | "starting"
+  | "working"
+  | "idle"
+  | "error"
+  | "unreachable"
+  | "failed";
+
+export interface ReceiptStateView {
+  code: ReceiptStateCode;
+  label: string;
+}
+
+/**
+ * Maps the stored receipt plus the target's live status to what is actually
+ * known. A queued message stays Queued until the target has activity newer than
+ * the receipt; idle after that means the turn ended, never that the work is done.
+ */
+export function deriveReceiptState(
+  data: ReceiptData,
+  live?: LiveTargetState | null,
+): ReceiptStateView {
+  if (data.state === "failed") return { code: "failed", label: "Failed" };
+  switch (live?.status) {
+    case "running":
+      return { code: "working", label: "Working" };
+    case "initializing":
+      return { code: "starting", label: "Starting" };
+    case "error":
+      return { code: "error", label: "Error" };
+    case "closed":
+      return { code: "unreachable", label: "Unreachable" };
+    case "idle": {
+      const activity = live.lastActivityAt ? Date.parse(live.lastActivityAt) : 0;
+      const receiptAt = Date.parse(data.createdAt);
+      return activity > receiptAt
+        ? { code: "idle", label: "Idle" }
+        : { code: "queued", label: "Queued" };
+    }
+    default:
+      return { code: "queued", label: "Queued" };
+  }
+}
+
+function stateDetail(state: ReceiptStateCode): string {
+  switch (state) {
+    case "queued":
+      return "Queued for delivery";
+    case "starting":
+      return "Target is starting";
+    case "working":
+      return "Target is working on it";
+    case "idle":
+      return "Target is idle";
+    case "error":
+      return "Target reported an error";
+    case "unreachable":
+      return "Target is unreachable";
+    case "failed":
+      return "Failed";
+  }
+}
+
+function stateFooter(data: ReceiptData, state: ReceiptStateCode): string | null {
+  if (data.state === "failed") {
+    return data.bodyStored ? "Message body was kept in the routing log for retry." : null;
+  }
+  switch (state) {
+    case "queued":
+      return "Queued — will be delivered without interrupting the recipient.";
+    case "starting":
+    case "working":
+      return "The target's turn is in progress.";
+    case "idle":
+      return "The target's turn has ended.";
+    case "unreachable":
+      return "The target is not reachable right now.";
+    default:
+      return null;
+  }
+}
+
 export interface FormattedReceipt {
   title: string;
   stateLabel: string;
+  stateCode: ReceiptStateCode;
   detail: string;
   targetActionLabel: string | null;
   footer: string | null;
 }
 
 /**
- * Pure presentation model for a routing receipt. Delivery states are limited to
- * queued/failed — a receipt never claims the target finished the work.
+ * Pure presentation model for a routing receipt. It reflects the target's live
+ * state when one is supplied and never claims the target answered or finished.
  */
-export function formatReceipt(data: ReceiptData): FormattedReceipt {
+export function formatReceipt(
+  data: ReceiptData,
+  live?: LiveTargetState | null,
+): FormattedReceipt {
   const recipient = data.targetName ?? data.alias;
   const workspaceNote = data.targetWorkspaceName ? ` in ${data.targetWorkspaceName}` : "";
-  const stateLabel = data.state === "queued" ? "Queued" : "Failed";
+  const state = deriveReceiptState(data, live);
   const title =
     data.state === "failed"
       ? `Could not route to ${recipient}${workspaceNote}`
       : `Routed to ${recipient}${workspaceNote}`;
   const detail =
-    data.error ?? `${stateLabel} for delivery · ${data.messageLength} character${data.messageLength === 1 ? "" : "s"}`;
-  const footer =
-    data.state === "failed" && data.bodyStored
-      ? "Message body was kept in the routing log for retry."
-      : data.state === "queued"
-        ? "Queued — delivered without interrupting the recipient."
-        : null;
+    data.error ??
+    `${stateDetail(state.code)} · ${data.messageLength} character${data.messageLength === 1 ? "" : "s"}`;
   return {
     title,
-    stateLabel,
+    stateLabel: state.label,
+    stateCode: state.code,
     detail,
     targetActionLabel:
       data.targetAgentId !== null ? `Open ${recipient}` : null,
-    footer,
+    footer: stateFooter(data, state.code),
   };
 }
 

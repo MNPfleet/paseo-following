@@ -49,9 +49,10 @@ An explicit one-shot slash command that hands a message to another agent:
   the recipient receives is exactly what the routing log stores.
 - **Timeline receipt** — appended to the *current* agent's timeline via
   `timeline.append({ type: "plugin", kind: "to-route-receipt", version: 1, ... })`.
-  Shows the recipient (and the target's workspace when it differs), state
-  (`Queued` / `Failed` — never "done"), message preview, and an action that
-  opens the target conversation through
+  Shows the recipient (and the target's workspace when it differs), the target's
+  live state (`Queued` / `Starting` / `Working` / `Idle` / `Error` /
+  `Unreachable` / `Failed` — never "done" or "answered"), message preview, and
+  an action that opens the target conversation through
   `paseo://h/<serverId>/agent/<agentId>`. On failure the receipt says failed and,
   only when a routing record really exists, notes that the body was kept for
   retry. When nothing matches, it lists the closest candidate names and points
