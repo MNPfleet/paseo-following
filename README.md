@@ -60,21 +60,57 @@ An explicit one-shot slash command that hands a message to another agent:
 - **Usage errors** — `/to` with a missing alias or message shows
   `Usage: /to <alias> <message>`.
 
-Out of scope for this milestone: `@agent` interception, reply mirroring, room UI,
+Out of scope for this milestone: `@agent` interception, reply mirroring,
 cross-host delivery, LLM calls.
+
+## Milestone 2: Room view
+
+A Room agent panel (open it from a workspace's panel launcher) gives the captain
+one shared place to talk to several agents without broadcasting:
+
+- **Rooms** are stored in plugin storage at
+  `$PASEO_HOME/plugin-data/to-router/rooms.json` (default `~/.paseo`), scoped to
+  the workspace that created them. Each room has an id, name, participant agent
+  ids, one default recipient (the room master), and created/updated timestamps.
+  Create, rename, delete, add/remove participants, and change the master inline.
+- **Roster strip** lists participants with the master marked `★` and the current
+  composer target marked. Tap a participant to target it; the master is the
+  default when nothing else is selected.
+- **Composer** sends only to the selected recipient (the room master by
+  default) through the existing `/to` routing path: same aliasing, receipts,
+  4000-character limit, and routing log. Nothing is broadcast and no shared
+  transcript is sent to agents.
+- **Merged transcript** reads each participant's timeline through
+  `paseo.agents.ref(agentId).timeline.refetch(...)` and merges messages by
+  timestamp with speaker labels. Assistant messages are labelled with the
+  participant, user messages as `Captain`, and errors/notifications as system
+  rows.
+- **Fallback** if a participant timeline cannot be read: the panel says which
+  reads failed and shows the messages routed from this room in the current
+  session instead of pretending the transcript is complete. The timeline read
+  API is available on this Paseo version, so the fallback is an error path, not
+  the normal path.
+- **Adding agents** reuses the alias resolver (exact, unique prefix, unique
+  substring, cross-workspace fallback), so the same names the `/to` picker knows
+  work here.
+
+Out of scope: auto-summaries between agents, cross-host rooms, reply mirroring
+into native tabs, LLM calls.
 
 ## Layout
 
 ```
 paseo-plugin.json       plugin manifest (id: to-router)
-index.client.tsx        registers the /to slash command and receipt renderer
-index.server.ts         registers the route RPC handler
+index.client.tsx        registers /to, the picker pill, receipt renderer, and room panel
+index.server.ts         registers the route and room RPC handlers
 shared/parse.ts         pure /to argument parser
 shared/resolve.ts       pure alias resolver (exact/prefix/substring, workspaces)
 shared/receipt.ts       receipt schema, formatter, deep-link helper
 shared/contracts.ts     defineRpc contract shared by client and server
 shared/settings.ts      picker recents schema and helpers (plugin settings)
+shared/room.ts          room schema, room store operations, transcript merge
 server/store.ts         JSONL routing log (latest record per id)
+server/room-store.ts    JSON room persistence under plugin-data
 server/route.ts         pure routing orchestration (testable with fake deps)
 server/entry.ts         wires paseo.agents/workspaces/timeline to server/route
 client/command.ts       slash command contribution
@@ -82,6 +118,7 @@ client/route-target-pill.tsx  target picker pill and searchable popover
 client/picker-model.ts  pure picker filtering, dedup grouping, and row ordering
 client/target-selection.ts    per-agent selected target state
 client/route-receipt.tsx timeline renderer
+client/room-panel.tsx   room roster, merged transcript, and composer
 ```
 
 ## Development
