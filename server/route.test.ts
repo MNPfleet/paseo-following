@@ -335,10 +335,10 @@ test("a picker selection routes /to <message> without an alias", async () => {
   assert.equal(receipts[0].data.targetWorkspaceName, "Beta");
 });
 
-test("a selected target still allows explicit alias routing", async () => {
+test("a selected target is authoritative over a first-token alias", async () => {
   const { deps, sent } = makeDeps({
     listAgents: async () => [
-      { id: "a1", title: "Reviewer", labels: {}, status: "idle", workspaceId: "w1", workspaceName: "Alpha" },
+      { id: "a1", title: "Canvas", labels: {}, status: "idle", workspaceId: "w1", workspaceName: "Alpha" },
       { id: "a2", title: "Ellis", labels: {}, status: "idle", workspaceId: "w2", workspaceName: "Beta" },
     ],
   });
@@ -347,13 +347,35 @@ test("a selected target still allows explicit alias routing", async () => {
       currentAgentId: "me",
       workspaceId: "w1",
       hostId: "h1",
-      args: "reviewer explicit",
+      args: "can you fix the login test",
       selectedTargetId: "a2",
     },
     deps,
   );
   assert.equal(result.status, "routed");
-  assert.deepEqual(sent, [{ agentId: "a1", message: "explicit" }]);
+  assert.deepEqual(sent, [{ agentId: "a2", message: "can you fix the login test" }]);
+});
+
+test("a selected target is not aborted by an ambiguous first token", async () => {
+  const { deps, sent } = makeDeps({
+    listAgents: async () => [
+      { id: "a1", title: "Rev One", labels: {}, status: "idle", workspaceId: "w1" },
+      { id: "a2", title: "Rev Two", labels: {}, status: "idle", workspaceId: "w1" },
+      { id: "a3", title: "Ellis", labels: {}, status: "idle", workspaceId: "w1" },
+    ],
+  });
+  const result = await handleRoute(
+    {
+      currentAgentId: "me",
+      workspaceId: "w1",
+      hostId: "h1",
+      args: "rev please check",
+      selectedTargetId: "a3",
+    },
+    deps,
+  );
+  assert.equal(result.status, "routed");
+  assert.deepEqual(sent, [{ agentId: "a3", message: "rev please check" }]);
 });
 
 test("a stale picker selection fails with a picker hint", async () => {
@@ -369,3 +391,34 @@ test("a stale picker selection fails with a picker hint", async () => {
   assert.equal(receipts[0].data.state, "failed");
 });
 
+
+test("the receipt records the target's workspace even when it is the current one", async () => {
+  const { deps, receipts } = makeDeps({
+    listAgents: async () => [
+      { id: "a1", title: "Reviewer", labels: {}, status: "idle", workspaceId: "w1", workspaceName: "Alpha" },
+    ],
+  });
+  await handleRoute(
+    { currentAgentId: "me", workspaceId: "w1", hostId: "h1", args: "reviewer hi" },
+    deps,
+  );
+  assert.equal(receipts[0].data.targetWorkspaceName, "Alpha");
+  assert.match(formatReceipt(receipts[0].data).title, /Alpha/);
+});
+
+test("an outcome persist failure after delivery is reported as queued, not failed", async () => {
+  let writes = 0;
+  const { deps } = makeDeps({
+    persistRecord: async () => {
+      writes += 1;
+      if (writes > 1) throw new Error("disk full");
+    },
+  });
+  const result = await handleRoute(
+    { currentAgentId: "me", workspaceId: "w1", hostId: "h1", args: "reviewer hi" },
+    deps,
+  );
+  assert.equal(result.status, "routed");
+  assert.equal(result.state, "queued");
+  assert.match(result.error ?? "", /disk full/);
+});

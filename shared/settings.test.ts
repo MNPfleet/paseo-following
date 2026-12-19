@@ -5,10 +5,12 @@ import {
   isPinned,
   lastPickedFor,
   lastSeenReplyFor,
+  openAgentIdsFor,
   PickerSettingsSchema,
   withFooterCompact,
   withLastPicked,
   withLastSeenReply,
+  withOpenAgentIds,
   withPinned,
 } from "./settings";
 
@@ -60,4 +62,15 @@ test("last-seen reply markers persist per agent", () => {
   assert.equal(lastSeenReplyFor(marked, "a2"), null);
   const roundTrip = PickerSettingsSchema.parse(JSON.parse(JSON.stringify(marked)));
   assert.deepEqual(roundTrip, marked);
+});
+
+test("open footer cards persist per workspace", () => {
+  const empty = PickerSettingsSchema.parse({});
+  assert.deepEqual(openAgentIdsFor(empty, "w1"), []);
+  const opened = withOpenAgentIds(empty, "w1", ["a1", "a2"]);
+  assert.deepEqual(openAgentIdsFor(opened, "w1"), ["a1", "a2"]);
+  assert.deepEqual(openAgentIdsFor(opened, "w2"), []);
+  const closed = withOpenAgentIds(opened, "w1", ["a2"]);
+  assert.deepEqual(openAgentIdsFor(closed, "w1"), ["a2"]);
+  assert.deepEqual(PickerSettingsSchema.parse(JSON.parse(JSON.stringify(closed))), closed);
 });

@@ -68,7 +68,7 @@ export function mapAgentStatus(
     case "running":
       return { label: "Running", tone: "active" };
     case "idle":
-      return { label: "Finished", tone: "success" };
+      return { label: "Idle", tone: "success" };
     case "initializing":
       return { label: "Starting", tone: "muted" };
     case "error":
@@ -188,12 +188,6 @@ export interface FooterChip {
   statusLabel: string;
   tone: CardStatusTone;
   attention: boolean;
-  unread: boolean;
-}
-
-export interface FooterChipSet {
-  chips: FooterChip[];
-  overflow: number;
 }
 
 /** The open agent's chip is represented by its card, not the icon row. */
@@ -230,13 +224,9 @@ export function pressCardBody(expanded: boolean): boolean {
   return !expanded;
 }
 
-/** One chip per followed agent, in followed order, capped with an overflow count. */
-export function buildFooterChips(
-  followed: readonly AliasAgent[],
-  cap = 6,
-  unreadByAgentId: Readonly<Record<string, boolean>> = {},
-): FooterChipSet {
-  const chips = followed.map((agent) => {
+/** One chip per followed agent, in followed order. */
+export function buildFooterChips(followed: readonly AliasAgent[]): FooterChip[] {
+  return followed.map((agent) => {
     const status = mapAgentStatus(agent);
     const name = agent.title?.trim() || agent.id;
     return {
@@ -246,13 +236,8 @@ export function buildFooterChips(
       statusLabel: status.label,
       tone: status.tone,
       attention: status.label === "Needs attention",
-      unread: unreadByAgentId[agent.id] === true,
     };
   });
-  return {
-    chips: chips.slice(0, cap),
-    overflow: Math.max(0, chips.length - cap),
-  };
 }
 
 /** The last messages of one agent's timeline, oldest first. */

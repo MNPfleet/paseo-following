@@ -74,7 +74,7 @@ test("the footer picker reuses the picker model and hides followed agents", () =
 
 test("live agent status maps to running, finished, or needs attention", () => {
   assert.deepEqual(mapAgentStatus({ status: "running" }), { label: "Running", tone: "active" });
-  assert.deepEqual(mapAgentStatus({ status: "idle" }), { label: "Finished", tone: "success" });
+  assert.deepEqual(mapAgentStatus({ status: "idle" }), { label: "Idle", tone: "success" });
   assert.deepEqual(mapAgentStatus({ status: "idle", requiresAttention: true }), {
     label: "Needs attention",
     tone: "danger",
@@ -111,26 +111,26 @@ test("reconnect and replacement events refetch; ordinary timeline events append"
   assert.equal(timelineEntryFromEvent({ event: { type: "replacement" } }, "now"), null);
 });
 
-test("compact chips keep followed order, cap with overflow, and carry status", () => {
+test("compact chips keep followed order and carry status", () => {
   const followed = [
     agent("a1", { title: "Ellis", status: "running" }),
     agent("a2", { title: "Builder", status: "idle", requiresAttention: true }),
     ...["a3", "a4", "a5", "a6", "a7"].map((id) => agent(id)),
   ];
-  const result = buildFooterChips(followed, 6);
-  assert.deepEqual(result.chips.map((chip) => chip.agentId), [
+  const chips = buildFooterChips(followed);
+  assert.deepEqual(chips.map((chip) => chip.agentId), [
     "a1",
     "a2",
     "a3",
     "a4",
     "a5",
     "a6",
+    "a7",
   ]);
-  assert.equal(result.overflow, 1);
-  assert.equal(result.chips[0].initial, "E");
-  assert.equal(result.chips[0].tone, "active");
-  assert.equal(result.chips[1].attention, true);
-  assert.equal(result.chips[1].tone, "danger");
+  assert.equal(chips[0].initial, "E");
+  assert.equal(chips[0].tone, "active");
+  assert.equal(chips[1].attention, true);
+  assert.equal(chips[1].tone, "danger");
 });
 
 test("unread replies are detected from timeline items and last-seen markers", () => {
@@ -147,15 +147,17 @@ test("unread replies are detected from timeline items and last-seen markers", ()
   assert.equal(hasUnreadReply([], null), false);
 });
 
-test("reply and attention states combine on one chip", () => {
-  const { chips } = buildFooterChips(
-    [agent("a1", { requiresAttention: true, status: "idle" })],
-    6,
-    { a1: true },
+test("attention and unseen replies stay independent signals", () => {
+  const [chip] = buildFooterChips([agent("a1", { requiresAttention: true, status: "idle" })]);
+  assert.equal(chip.attention, true);
+  assert.equal(chip.tone, "danger");
+  assert.equal(
+    hasUnreadReply(
+      [{ timestamp: "2026-01-01T00:00:00.000Z", item: { type: "assistant_message", text: "hi" } }],
+      null,
+    ),
+    true,
   );
-  assert.equal(chips[0].attention, true);
-  assert.equal(chips[0].unread, true);
-  assert.equal(chips[0].tone, "danger");
 });
 
 test("two inline cards stay open and a third closes the oldest", () => {
@@ -185,7 +187,7 @@ test("footer toggle and inline cards never fight each other", () => {
 });
 
 test("every open agent's chip hides and returns when its card closes", () => {
-  const { chips } = buildFooterChips([agent("a1"), agent("a2"), agent("a3")]);
+  const chips = buildFooterChips([agent("a1"), agent("a2"), agent("a3")]);
   let state: FooterToggleState = { mode: "compact", expandedAgentIds: [] };
   assert.deepEqual(visibleFooterChips(chips, state.expandedAgentIds).map((c) => c.agentId), [
     "a1",
@@ -211,10 +213,8 @@ test("every open agent's chip hides and returns when its card closes", () => {
 
 test("the dot's status tone does not depend on open or unread state", () => {
   const base = agent("a1", { status: "running" });
-  const unread = buildFooterChips([base], 6, { a1: true }).chips[0];
-  const seen = buildFooterChips([base], 6, { a1: false }).chips[0];
-  assert.equal(unread.tone, seen.tone);
-  assert.equal(unread.tone, "active");
+  const chip = buildFooterChips([base])[0];
+  assert.equal(chip.tone, "active");
 });
 
 test("tapping the card body toggles the message tail", () => {

@@ -6,7 +6,7 @@ import { getSelectedTarget } from "./target-selection";
 export function registerToCommand(client: PluginClientContext): void {
   client.addSlashCommand({
     name: "to",
-    description: "Route a message to another agent in this workspace",
+    description: "Route a message to another agent, in this or another workspace",
     argumentHint: "<alias> <message>",
     context: "agent",
     async onSubmit({ args, rpc, agent, workspace }) {
@@ -25,7 +25,7 @@ export function registerToCommand(client: PluginClientContext): void {
         args,
         selectedTargetId: selected?.agentId ?? null,
       });
-      if (result.error) {
+      if (result.error && result.status === "failed") {
         const receiptNote =
           result.receiptAppended === false ? " The timeline receipt was not shown." : "";
         throw new Error(`${result.error}${receiptNote}`);

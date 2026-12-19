@@ -144,9 +144,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
     }
 
     const targetWorkspaceName =
-      options.target?.workspaceId && options.target.workspaceId !== input.workspaceId
-        ? (options.target.workspaceName ?? options.target.workspaceId)
-        : null;
+      options.target?.workspaceName ?? options.target?.workspaceId ?? null;
 
     const data: ReceiptData = {
       recordId,
@@ -201,30 +199,6 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
     currentAgentId: input.currentAgentId,
     currentWorkspaceId: input.workspaceId,
   } as const;
-
-  if (selectedTargetId) {
-    if (rawArgs.startsWith("@")) {
-      const parsed = parseRouteArgs(rawArgs);
-      if (!parsed.ok) return usageResult();
-      alias = parsed.alias;
-      message = parsed.message;
-      explicit = true;
-    } else {
-      const split = /^(\S+)\s+([\s\S]*)$/.exec(rawArgs);
-      const head = split?.[1].replace(/^@+/, "") ?? "";
-      const rest = split?.[2].trim() ?? "";
-      // A leading token that strongly names an agent is explicit routing;
-      // otherwise the whole text is the message for the selected target.
-      if (head && rest) {
-        const strong = resolveAlias(agents, head, { ...resolveOptions, maxMatch: "prefix" });
-        if (strong.kind !== "not_found") {
-          alias = head;
-          message = rest;
-          explicit = true;
-        }
-      }
-    }
-  }
 
   if (message.length > MAX_MESSAGE_CHARS) {
     return {

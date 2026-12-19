@@ -14,6 +14,8 @@ export const PickerSettingsSchema = z.object({
   lastSeenReplyByAgent: z.record(z.string(), z.string()).default({}),
   /** Preferred piper voice id; null uses a sensible English default. */
   speechVoice: z.string().nullable().default(null),
+  /** workspaceId -> ids of inline footer cards left open. */
+  footerOpenAgentIdsByWorkspace: z.record(z.string(), z.array(z.string())).default({}),
 });
 export type PickerSettingsValues = z.infer<typeof PickerSettingsSchema>;
 
@@ -93,6 +95,24 @@ export function withLastSeenReply(
     lastSeenReplyByAgent: {
       ...values.lastSeenReplyByAgent,
       [agentId]: timestamp,
+    },
+  };
+}
+
+export function openAgentIdsFor(values: PickerSettingsValues, workspaceId: string): string[] {
+  return values.footerOpenAgentIdsByWorkspace[workspaceId] ?? [];
+}
+
+export function withOpenAgentIds(
+  values: PickerSettingsValues,
+  workspaceId: string,
+  agentIds: readonly string[],
+): PickerSettingsValues {
+  return {
+    ...values,
+    footerOpenAgentIdsByWorkspace: {
+      ...values.footerOpenAgentIdsByWorkspace,
+      [workspaceId]: [...agentIds],
     },
   };
 }

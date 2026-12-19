@@ -6,6 +6,7 @@ import { RouteReceipt } from "./client/route-receipt";
 import { registerToCommand } from "./client/command";
 import { ToTargetPill } from "./client/route-target-pill";
 import { FollowedAgentsFooter } from "./client/chat-footer-followed";
+import { SpeechSettings } from "./client/speech-settings";
 import { RECEIPT_KIND, RECEIPT_VERSION, ReceiptDataSchema } from "./shared/receipt";
 
 export default function contribute(client: PluginClientContext) {
@@ -24,6 +25,12 @@ export default function contribute(client: PluginClientContext) {
     );
     client.addChatFooterItem({ id: "followed-agents", Component: FooterWithAudio });
   }
+  client.addSettingsScreen({
+    id: "speech",
+    title: "Read aloud",
+    icon: "Volume2",
+    Component: SpeechSettings,
+  });
   client.addTimelineRenderer({
     kind: RECEIPT_KIND,
     version: RECEIPT_VERSION,

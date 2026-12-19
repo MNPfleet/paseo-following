@@ -74,7 +74,7 @@ Interactive agent chats get one compact, read-only footer item:
   excluded, even if it is pinned or matches its own child list; there is no
   auto-follow of every agent.
 - **Each card** starts collapsed: status dot with live `useAgent` status
-  (`Running` / `Finished` / `Needs attention`, plus error/unreachable states), the
+  (`Running` / `Idle` / `Needs attention`, plus error/unreachable states), the
   agent name, then a deterministic client-side summary of its latest reply (a
   bold one-line headline with markdown/code fences stripped, up to two short
   bullets, and a `+N more` hint), followed by the relative-time meta row and

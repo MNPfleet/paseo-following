@@ -127,3 +127,16 @@ test("a successful route resolves without an error", async () => {
     selectedTargetId: null,
   });
 });
+
+test("a queued message with a record-save warning does not invite a resend", async () => {
+  const { submit, setResult } = captureSubmit();
+  setResult(
+    result({
+      status: "routed",
+      state: "queued",
+      error: "Routing outcome could not be saved: disk full",
+      receiptAppended: true,
+    }),
+  );
+  await submit("reviewer hi");
+});

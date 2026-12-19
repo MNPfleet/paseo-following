@@ -15,10 +15,12 @@ import { receiptDeepLink } from "../shared/receipt";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import {
   footerCompactFor,
+  openAgentIdsFor,
   PICKER_SETTINGS_ID,
   pickerSettings,
   withFooterCompact,
   withLastSeenReply,
+  withOpenAgentIds,
   withPinned,
 } from "../shared/settings";
 import {
@@ -93,6 +95,7 @@ function FollowedAgentCard({
   const renderSpeech = useRpc(renderSpeechRpc);
   const [readState, setReadState] = useState<ReadAloudState>("idle");
   const [readError, setReadError] = useState<string | null>(null);
+  const [closed, setClosed] = useState(false);
   const live = useAgent(agent.id, (snapshot) => ({
     status: snapshot.status,
     requiresAttention: snapshot.requiresAttention,
@@ -121,7 +124,6 @@ function FollowedAgentCard({
   );
 
   useEffect(() => {
-    void loadTail(limit.current);
     const subscription = paseo.agents.ref(agent.id).timeline.subscribe((event) => {
       const action = timelineEventAction(event);
       if (action === "refetch") {
@@ -187,13 +189,13 @@ function FollowedAgentCard({
           accessibilityLabel={
             onCollapse
               ? `Close ${agent.title?.trim() || agent.id} card`
-              : expanded
-                ? "Collapse messages"
-                : "Expand messages"
+              : closed
+                ? `Open ${agent.title?.trim() || agent.id} card`
+                : `Close ${agent.title?.trim() || agent.id} card`
           }
           onPress={() => {
             if (onCollapse) onCollapse();
-            else setExpanded((current) => !current);
+            else setClosed((current) => !current);
           }}
           style={{
             width: 44,
@@ -231,6 +233,8 @@ function FollowedAgentCard({
         </Text>
       </View>
 
+      {closed ? null : (
+        <>
       <Pressable
         accessibilityLabel={expanded ? "Collapse message tail" : "Expand message tail"}
         onPress={() => setExpanded((current) => pressCardBody(current))}
@@ -315,6 +319,8 @@ function FollowedAgentCard({
           </Text>
         </Pressable>
       </View>
+        </>
+      )}
     </View>
   );
 }
@@ -468,7 +474,7 @@ export function FollowedAgentsFooter({
       }),
     [agentId, pinnedAgentIds, agents],
   );
-  const chipSet = useMemo(() => buildFooterChips(resolution.followed), [resolution.followed]);
+  const chips = useMemo(() => buildFooterChips(resolution.followed), [resolution.followed]);
   const followedIds = resolution.followed.map((agent) => agent.id);
   const pickerOptions = useMemo(
     () => footerPickerOptions(agents, pickerQuery, followedIds),
@@ -507,6 +513,28 @@ export function FollowedAgentsFooter({
       void writeSettings({
         revision: settings.revision,
         values: withFooterCompact(settings.values, workspaceKey, next),
+      }).catch(() => {});
+    },
+    [settings, writeSettings, workspaceKey],
+  );
+
+  useEffect(() => {
+    if (settings.status !== "ready") return;
+    const next = openAgentIdsFor(settings.values, workspaceKey);
+    setExpandedAgentIds((current) =>
+      current.length === next.length && current.every((id, index) => id === next[index])
+        ? current
+        : next,
+    );
+  }, [settings, workspaceKey]);
+
+  const updateExpanded = useCallback(
+    (next: string[]) => {
+      setExpandedAgentIds(next);
+      if (settings.status !== "ready") return;
+      void writeSettings({
+        revision: settings.revision,
+        values: withOpenAgentIds(settings.values, workspaceKey, next),
       }).catch(() => {});
     },
     [settings, writeSettings, workspaceKey],
@@ -566,7 +594,7 @@ export function FollowedAgentsFooter({
               mode: compact ? "compact" : "full",
               expandedAgentIds,
             });
-            setExpandedAgentIds(next.expandedAgentIds);
+            updateExpanded(next.expandedAgentIds);
             setCompact(next.mode === "compact");
           }}
         >
@@ -584,7 +612,7 @@ export function FollowedAgentsFooter({
             style={{ flexGrow: 0 }}
             contentContainerStyle={{ gap: 8, alignItems: "center" }}
           >
-            {visibleFooterChips(chipSet.chips, expandedAgentIds).map((entry) => {
+            {visibleFooterChips(chips, expandedAgentIds).map((entry) => {
               const agent = resolution.followed.find((candidate) => candidate.id === entry.agentId);
               if (!agent) return null;
               return (
@@ -598,15 +626,12 @@ export function FollowedAgentsFooter({
                       { mode: compact ? "compact" : "full", expandedAgentIds },
                       entry.agentId,
                     );
-                    setExpandedAgentIds(next.expandedAgentIds);
+                    updateExpanded(next.expandedAgentIds);
                   }}
                   onSeen={(timestamp) => markSeen(agent.id, timestamp)}
                 />
               );
             })}
-            {chipSet.overflow > 0
-              ? chip(`overflow`, `+${chipSet.overflow}`, "muted", () => setCompact(false))
-              : null}
             {!adding ? chip("add", "+", "muted", () => setAdding(true)) : null}
           </ScrollView>
           {expandedAgents.map((expandedAgent) => (
@@ -622,7 +647,7 @@ export function FollowedAgentsFooter({
                   { mode: compact ? "compact" : "full", expandedAgentIds },
                   expandedAgent.id,
                 );
-                setExpandedAgentIds(next.expandedAgentIds);
+                updateExpanded(next.expandedAgentIds);
               }}
               onReplySeen={(timestamp) => markSeen(expandedAgent.id, timestamp)}
               playAudio={playAudio}
