@@ -3,12 +3,16 @@ import { test } from "node:test";
 import type { AliasAgent } from "../shared/resolve";
 import {
   buildFooterChips,
+  closeExpandedCard,
   footerPickerOptions,
   hasUnreadReply,
   latestAgentReplyTimestamp,
   mapAgentStatus,
+  pressChip,
+  pressFooterToggle,
   resolveFollowedAgents,
   tailMessages,
+  type FooterToggleState,
   timelineEntryFromEvent,
   timelineEventAction,
 } from "./footer-model";
@@ -150,4 +154,30 @@ test("reply and attention states combine on one chip", () => {
   assert.equal(chips[0].attention, true);
   assert.equal(chips[0].unread, true);
   assert.equal(chips[0].tone, "danger");
+});
+
+test("chip/card toggle state machine is two-way and single-card", () => {
+  let state: FooterToggleState = { mode: "compact", expandedAgentId: null };
+  state = pressChip(state, "a1");
+  assert.equal(state.expandedAgentId, "a1");
+  state = pressChip(state, "a2");
+  assert.equal(state.expandedAgentId, "a2");
+  state = pressChip(state, "a2");
+  assert.equal(state.expandedAgentId, null);
+});
+
+test("footer toggle and inline card never fight each other", () => {
+  let state: FooterToggleState = { mode: "compact", expandedAgentId: null };
+  state = pressChip(state, "a1");
+  state = pressFooterToggle(state);
+  assert.deepEqual(state, { mode: "full", expandedAgentId: null });
+  state = pressFooterToggle(state);
+  assert.deepEqual(state, { mode: "compact", expandedAgentId: null });
+
+  state = pressChip(state, "a1");
+  assert.deepEqual(closeExpandedCard(state), { mode: "compact", expandedAgentId: null });
+  assert.deepEqual(pressChip({ mode: "full", expandedAgentId: null }, "a1"), {
+    mode: "full",
+    expandedAgentId: null,
+  });
 });

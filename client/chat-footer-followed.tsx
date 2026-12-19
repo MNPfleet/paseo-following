@@ -22,11 +22,14 @@ import {
 } from "../shared/settings";
 import {
   buildFooterChips,
+  closeExpandedCard,
   footerPickerOptions,
   hasUnreadReply,
   latestAgentReply,
   latestAgentReplyTimestamp,
   mapAgentStatus,
+  pressChip,
+  pressFooterToggle,
   resolveFollowedAgents,
   tailMessages,
   timelineEntryFromEvent,
@@ -163,6 +166,9 @@ function FollowedAgentCard({
           >
             {agent.title?.trim() || agent.id}
           </Text>
+          {onCollapse ? (
+            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 14 }}>×</Text>
+          ) : null}
         </View>
       </Pressable>
 
@@ -465,7 +471,14 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
         </Text>
         <Pressable
           accessibilityLabel={compact ? "Expand followed agents" : "Collapse followed agents"}
-          onPress={() => setCompact(!compact)}
+          onPress={() => {
+            const next = pressFooterToggle({
+              mode: compact ? "compact" : "full",
+              expandedAgentId,
+            });
+            setExpandedAgentId(next.expandedAgentId);
+            setCompact(next.mode === "compact");
+          }}
         >
           <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
             {compact ? "▸" : "▾"}
@@ -490,11 +503,13 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
                   agent={agent}
                   lastSeen={lastSeenByAgent[agent.id] ?? null}
                   theme={theme}
-                  onPress={() =>
-                    setExpandedAgentId((current) =>
-                      current === entry.agentId ? null : entry.agentId,
-                    )
-                  }
+                  onPress={() => {
+                    const next = pressChip(
+                      { mode: compact ? "compact" : "full", expandedAgentId },
+                      entry.agentId,
+                    );
+                    setExpandedAgentId(next.expandedAgentId);
+                  }}
                   onSeen={(timestamp) => markSeen(agent.id, timestamp)}
                 />
               );
@@ -511,7 +526,14 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
               theme={theme}
               pinned={pinnedAgentIds.includes(expandedAgent.id)}
               onTogglePin={togglePin}
-              onCollapse={() => setExpandedAgentId(null)}
+              onCollapse={() => {
+                const next = closeExpandedCard({
+                  mode: compact ? "compact" : "full",
+                  expandedAgentId,
+                });
+                setExpandedAgentId(next.expandedAgentId);
+                setCompact(next.mode === "compact");
+              }}
               onReplySeen={(timestamp) => markSeen(expandedAgent.id, timestamp)}
             />
           ) : null}

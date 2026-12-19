@@ -137,6 +137,35 @@ function allMessages(
   );
 }
 
+export type FooterMode = "compact" | "full";
+
+export interface FooterToggleState {
+  mode: FooterMode;
+  expandedAgentId: string | null;
+}
+
+/** A chip opens its card, or closes it when that card is already open. */
+export function pressChip(state: FooterToggleState, agentId: string): FooterToggleState {
+  if (state.mode !== "compact") return state;
+  return {
+    ...state,
+    expandedAgentId: state.expandedAgentId === agentId ? null : agentId,
+  };
+}
+
+/** The footer chevron switches the whole list and clears any inline card. */
+export function pressFooterToggle(state: FooterToggleState): FooterToggleState {
+  return {
+    mode: state.mode === "compact" ? "full" : "compact",
+    expandedAgentId: null,
+  };
+}
+
+/** Closing the inline card always returns to the compact chip row. */
+export function closeExpandedCard(state: FooterToggleState): FooterToggleState {
+  return { mode: "compact", expandedAgentId: null };
+}
+
 export interface FooterChip {
   agentId: string;
   name: string;

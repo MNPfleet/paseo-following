@@ -87,9 +87,10 @@ Interactive agent chats get one compact, read-only footer item:
   status-colored dots (needs-attention uses the danger dot), capped at six plus a `+N` chip.
   A chip lights in the accent color when that agent has a reply newer than the
   stored last-seen marker; tapping the chip (or opening the agent) clears it.
-  Tapping a chip opens that agent's card; the chevron expands the whole footer,
-  and both that choice and the last-seen markers are remembered in plugin
-  settings.
+  Tapping a chip toggles that agent's card open or closed (only one inline card
+  at a time), and the card header has an explicit `×` close control. The footer
+  chevron separately switches between the chip row and the full card list; both
+  that choice and the last-seen markers are remembered in plugin settings.
 - **Add agent** (a `+` chip in compact mode) opens the same searchable picker
   model and pins the chosen agent; every card also has Unpin.
 - **Strictly read-only:** the cards never send to or append into any agent's
