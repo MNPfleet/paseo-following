@@ -174,8 +174,7 @@ function FollowedAgentCard({
               borderRadius: 9,
               alignItems: "center",
               justifyContent: "center",
-              borderWidth: onCollapse ? 2 : 0,
-              borderColor: theme.colors.accent,
+              borderWidth: 0,
             }}
           >
             <View
@@ -376,7 +375,7 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
   const [agents, setAgents] = useState<AliasAgent[]>([]);
   const [adding, setAdding] = useState(false);
   const [pickerQuery, setPickerQuery] = useState("");
-  const [expandedAgentId, setExpandedAgentId] = useState<string | null>(null);
+  const [expandedAgentIds, setExpandedAgentIds] = useState<string[]>([]);
 
   useEffect(() => {
     void Promise.all([
@@ -410,7 +409,9 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
     () => footerPickerOptions(agents, pickerQuery, followedIds),
     [agents, pickerQuery, followedIds],
   );
-  const expandedAgent = resolution.followed.find((agent) => agent.id === expandedAgentId) ?? null;
+  const expandedAgents = expandedAgentIds
+    .map((id) => resolution.followed.find((agent) => agent.id === id))
+    .filter((agent): agent is AliasAgent => Boolean(agent));
 
   const togglePin = useCallback(
     (targetId: string, pinned: boolean) => {
@@ -498,9 +499,9 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
           onPress={() => {
             const next = pressFooterToggle({
               mode: compact ? "compact" : "full",
-              expandedAgentId,
+              expandedAgentIds,
             });
-            setExpandedAgentId(next.expandedAgentId);
+            setExpandedAgentIds(next.expandedAgentIds);
             setCompact(next.mode === "compact");
           }}
         >
@@ -518,7 +519,7 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
             style={{ flexGrow: 0 }}
             contentContainerStyle={{ gap: 8, alignItems: "center" }}
           >
-            {visibleFooterChips(chipSet.chips, expandedAgentId).map((entry) => {
+            {visibleFooterChips(chipSet.chips, expandedAgentIds).map((entry) => {
               const agent = resolution.followed.find((candidate) => candidate.id === entry.agentId);
               if (!agent) return null;
               return (
@@ -529,10 +530,10 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
                   theme={theme}
                   onPress={() => {
                     const next = pressChip(
-                      { mode: compact ? "compact" : "full", expandedAgentId },
+                      { mode: compact ? "compact" : "full", expandedAgentIds },
                       entry.agentId,
                     );
-                    setExpandedAgentId(next.expandedAgentId);
+                    setExpandedAgentIds(next.expandedAgentIds);
                   }}
                   onSeen={(timestamp) => markSeen(agent.id, timestamp)}
                 />
@@ -543,24 +544,24 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
               : null}
             {!adding ? chip("add", "+", "muted", () => setAdding(true)) : null}
           </ScrollView>
-          {expandedAgent ? (
+          {expandedAgents.map((expandedAgent) => (
             <FollowedAgentCard
+              key={expandedAgent.id}
               agent={expandedAgent}
               hostId={host.id}
               theme={theme}
               pinned={pinnedAgentIds.includes(expandedAgent.id)}
               onTogglePin={togglePin}
               onCollapse={() => {
-                const next = closeExpandedCard({
-                  mode: compact ? "compact" : "full",
-                  expandedAgentId,
-                });
-                setExpandedAgentId(next.expandedAgentId);
-                setCompact(next.mode === "compact");
+                const next = closeExpandedCard(
+                  { mode: compact ? "compact" : "full", expandedAgentIds },
+                  expandedAgent.id,
+                );
+                setExpandedAgentIds(next.expandedAgentIds);
               }}
               onReplySeen={(timestamp) => markSeen(expandedAgent.id, timestamp)}
             />
-          ) : null}
+          ))}
         </>
       ) : (
         resolution.followed.map((agent) => (

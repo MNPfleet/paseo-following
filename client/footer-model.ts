@@ -139,31 +139,46 @@ function allMessages(
 
 export type FooterMode = "compact" | "full";
 
+export const MAX_INLINE_CARDS = 2;
+
 export interface FooterToggleState {
   mode: FooterMode;
-  expandedAgentId: string | null;
+  /** Open inline cards, oldest first. */
+  expandedAgentIds: string[];
 }
 
-/** A chip opens its card, or closes it when that card is already open. */
+/** A chip opens its card, closes it, or evicts the oldest card when a third opens. */
 export function pressChip(state: FooterToggleState, agentId: string): FooterToggleState {
   if (state.mode !== "compact") return state;
+  if (state.expandedAgentIds.includes(agentId)) {
+    return {
+      ...state,
+      expandedAgentIds: state.expandedAgentIds.filter((id) => id !== agentId),
+    };
+  }
   return {
     ...state,
-    expandedAgentId: state.expandedAgentId === agentId ? null : agentId,
+    expandedAgentIds: [...state.expandedAgentIds, agentId].slice(-MAX_INLINE_CARDS),
   };
 }
 
-/** The footer chevron switches the whole list and clears any inline card. */
+/** The footer chevron switches the whole list and clears every inline card. */
 export function pressFooterToggle(state: FooterToggleState): FooterToggleState {
   return {
     mode: state.mode === "compact" ? "full" : "compact",
-    expandedAgentId: null,
+    expandedAgentIds: [],
   };
 }
 
-/** Closing the inline card always returns to the compact chip row. */
-export function closeExpandedCard(state: FooterToggleState): FooterToggleState {
-  return { mode: "compact", expandedAgentId: null };
+/** Closes one inline card; the others, and the compact chip row, stay. */
+export function closeExpandedCard(
+  state: FooterToggleState,
+  agentId: string,
+): FooterToggleState {
+  return {
+    ...state,
+    expandedAgentIds: state.expandedAgentIds.filter((id) => id !== agentId),
+  };
 }
 
 export interface FooterChip {
@@ -184,9 +199,9 @@ export interface FooterChipSet {
 /** The open agent's chip is represented by its card, not the icon row. */
 export function visibleFooterChips(
   chips: readonly FooterChip[],
-  expandedAgentId: string | null,
+  expandedAgentIds: readonly string[],
 ): FooterChip[] {
-  return chips.filter((chip) => chip.agentId !== expandedAgentId);
+  return chips.filter((chip) => !expandedAgentIds.includes(chip.agentId));
 }
 
 /** Timestamp of the newest message the agent itself wrote, or null. */

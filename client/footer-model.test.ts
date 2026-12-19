@@ -157,62 +157,61 @@ test("reply and attention states combine on one chip", () => {
   assert.equal(chips[0].tone, "danger");
 });
 
-test("chip/card toggle state machine is two-way and single-card", () => {
-  let state: FooterToggleState = { mode: "compact", expandedAgentId: null };
+test("two inline cards stay open and a third closes the oldest", () => {
+  let state: FooterToggleState = { mode: "compact", expandedAgentIds: [] };
   state = pressChip(state, "a1");
-  assert.equal(state.expandedAgentId, "a1");
+  assert.deepEqual(state.expandedAgentIds, ["a1"]);
   state = pressChip(state, "a2");
-  assert.equal(state.expandedAgentId, "a2");
-  state = pressChip(state, "a2");
-  assert.equal(state.expandedAgentId, null);
+  assert.deepEqual(state.expandedAgentIds, ["a1", "a2"]);
+  state = pressChip(state, "a3");
+  assert.deepEqual(state.expandedAgentIds, ["a2", "a3"]);
+  state = pressChip(state, "a3");
+  assert.deepEqual(state.expandedAgentIds, ["a2"]);
 });
 
-test("footer toggle and inline card never fight each other", () => {
-  let state: FooterToggleState = { mode: "compact", expandedAgentId: null };
+test("footer toggle and inline cards never fight each other", () => {
+  let state: FooterToggleState = { mode: "compact", expandedAgentIds: [] };
   state = pressChip(state, "a1");
+  state = pressChip(state, "a2");
   state = pressFooterToggle(state);
-  assert.deepEqual(state, { mode: "full", expandedAgentId: null });
+  assert.deepEqual(state, { mode: "full", expandedAgentIds: [] });
   state = pressFooterToggle(state);
-  assert.deepEqual(state, { mode: "compact", expandedAgentId: null });
-
-  state = pressChip(state, "a1");
-  assert.deepEqual(closeExpandedCard(state), { mode: "compact", expandedAgentId: null });
-  assert.deepEqual(pressChip({ mode: "full", expandedAgentId: null }, "a1"), {
+  assert.deepEqual(state, { mode: "compact", expandedAgentIds: [] });
+  assert.deepEqual(pressChip({ mode: "full", expandedAgentIds: [] }, "a1"), {
     mode: "full",
-    expandedAgentId: null,
+    expandedAgentIds: [],
   });
 });
 
-test("the open agent's chip hides while its card is open and returns on close", () => {
+test("every open agent's chip hides and returns when its card closes", () => {
   const { chips } = buildFooterChips([agent("a1"), agent("a2"), agent("a3")]);
-  let state: FooterToggleState = { mode: "compact", expandedAgentId: null };
-  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentId).map((c) => c.agentId), [
+  let state: FooterToggleState = { mode: "compact", expandedAgentIds: [] };
+  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentIds).map((c) => c.agentId), [
     "a1",
     "a2",
     "a3",
   ]);
-
-  state = pressChip(state, "a2");
-  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentId).map((c) => c.agentId), [
-    "a1",
-    "a3",
-  ]);
-
-  state = pressChip(state, "a3");
-  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentId).map((c) => c.agentId), [
-    "a1",
-    "a2",
-  ]);
-
-  state = pressChip(state, "a3");
-  assert.equal(state.expandedAgentId, null);
-  assert.equal(visibleFooterChips(chips, state.expandedAgentId).length, 3);
 
   state = pressChip(state, "a1");
-  state = closeExpandedCard(state);
-  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentId).map((c) => c.agentId), [
-    "a1",
-    "a2",
+  state = pressChip(state, "a2");
+  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentIds).map((c) => c.agentId), [
     "a3",
   ]);
+
+  state = closeExpandedCard(state, "a1");
+  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentIds).map((c) => c.agentId), [
+    "a1",
+    "a3",
+  ]);
+
+  state = closeExpandedCard(state, "a2");
+  assert.equal(visibleFooterChips(chips, state.expandedAgentIds).length, 3);
+});
+
+test("the dot's status tone does not depend on open or unread state", () => {
+  const base = agent("a1", { status: "running" });
+  const unread = buildFooterChips([base], 6, { a1: true }).chips[0];
+  const seen = buildFooterChips([base], 6, { a1: false }).chips[0];
+  assert.equal(unread.tone, seen.tone);
+  assert.equal(unread.tone, "active");
 });
