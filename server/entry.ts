@@ -117,7 +117,14 @@ export function contribute(server: PluginServerContext) {
       }).catch(() => {});
       return { ok: false, error: `Delivery failed: ${errorMessage(sendError)}` };
     }
-    await appendRoutingRecord(logPath, record);
+    try {
+      await appendRoutingRecord(logPath, record);
+    } catch (persistError) {
+      return {
+        ok: false,
+        error: `Message was delivered, but the routing record could not be saved: ${errorMessage(persistError)}`,
+      };
+    }
     if (masterId) {
       const receipt: ReceiptData = {
         recordId,
