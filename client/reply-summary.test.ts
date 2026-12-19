@@ -30,16 +30,14 @@ test("extracts list lines and later sentences as bullets", () => {
 
 test("caps the headline and bullets", () => {
   const long = "word ".repeat(100).trim();
-  const summary = summarizeReply(`${long}. ${long}.`, {
-    headline: 40,
-    bullet: 20,
-    bullets: 1,
-  });
-  assert.ok(summary.headline.length <= 40);
+  const summary = summarizeReply(`${long}.\n- ${long} one\n- ${long} two\n- ${long} three`);
+  assert.ok(summary.headline.length <= 120);
   assert.ok(summary.headline.endsWith("…"));
-  assert.equal(summary.bullets.length, 1);
-  assert.ok(summary.bullets[0].length <= 20);
-  assert.ok(summary.bullets[0].endsWith("…"));
+  assert.equal(summary.bullets.length, 2);
+  for (const bullet of summary.bullets) {
+    assert.ok(bullet.length <= 80);
+    assert.ok(bullet.endsWith("…"));
+  }
 });
 
 test("handles empty, very long, and code-only messages", () => {

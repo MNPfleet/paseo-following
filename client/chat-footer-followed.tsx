@@ -28,14 +28,12 @@ import {
   closeExpandedCard,
   footerPickerOptions,
   hasUnreadReply,
-  latestAgentReply,
   latestAgentReplyTimestamp,
   mapAgentStatus,
-  pressCardBody,
   pressChip,
   pressFooterToggle,
   resolveFollowedAgents,
-  tailMessages,
+  timelineMessages,
   timelineEntryFromEvent,
   timelineEventAction,
   visibleFooterChips,
@@ -43,9 +41,10 @@ import {
   type ChatTimelineEntry,
 } from "./footer-model";
 import { formatRelativeTime } from "./picker-model";
+import { StatusAvatar, StatusDot, toneColor } from "./status-avatar";
+import { useTimelineTail } from "./use-timeline-tail";
 import {
   pressReadAloud,
-  readAloudFinished,
   readAloudLabel,
   readAloudLoaded,
   type ReadAloudState,
@@ -54,23 +53,6 @@ import { summarizeReply } from "./reply-summary";
 
 type PlayAudio = (source: { base64: string; mimeType: string }) => Promise<void>;
 
-function toneColor(
-  tone: CardStatusTone,
-  colors: PluginChatFooterItemProps["theme"]["colors"],
-): string {
-  switch (tone) {
-    case "active":
-      return colors.accent;
-    case "success":
-      return colors.statusSuccess;
-    case "warning":
-      return colors.statusWarning;
-    case "danger":
-      return colors.statusDanger;
-    default:
-      return colors.foregroundMuted;
-  }
-}
 
 function FollowedAgentCard({
   agent,
@@ -96,58 +78,27 @@ function FollowedAgentCard({
   const [readState, setReadState] = useState<ReadAloudState>("idle");
   const [readError, setReadError] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const { entries, error } = useTimelineTail(agent.id, expanded ? 40 : 6);
   const live = useAgent(agent.id, (snapshot) => ({
     status: snapshot.status,
     requiresAttention: snapshot.requiresAttention,
     lastActivityAt: snapshot.lastActivityAt,
   }));
-  const [entries, setEntries] = useState<ChatTimelineEntry[]>([]);
-  const [expanded, setExpanded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const limit = useRef(6);
-
-  const loadTail = useCallback(
-    async (nextLimit: number) => {
-      limit.current = nextLimit;
-      try {
-        const payload = await paseo.agents.ref(agent.id).timeline.refetch({
-          direction: "tail",
-          limit: nextLimit,
-        });
-        setEntries(payload.entries as unknown as ChatTimelineEntry[]);
-        setError(null);
-      } catch (readError) {
-        setError(readError instanceof Error ? readError.message : "Could not read the timeline.");
-      }
-    },
-    [paseo, agent.id],
-  );
-
-  useEffect(() => {
-    const subscription = paseo.agents.ref(agent.id).timeline.subscribe((event) => {
-      const action = timelineEventAction(event);
-      if (action === "refetch") {
-        void loadTail(limit.current);
-      } else if (action === "append") {
-        const entry = timelineEntryFromEvent(event, new Date().toISOString());
-        if (entry) setEntries((current) => [...current, entry]);
-      }
-    });
-    void subscription.ready.catch((readyError: unknown) => {
-      setError(readyError instanceof Error ? readyError.message : "Timeline subscription failed.");
-    });
-    return () => {
-      void subscription.release();
-    };
-  }, [paseo, agent.id, loadTail]);
-
-  useEffect(() => {
-    void loadTail(expanded ? 40 : 6);
-  }, [expanded, loadTail]);
 
   const status = mapAgentStatus(live ?? agent);
-  const messages = tailMessages(entries, expanded ? 20 : 2, agent.title ?? agent.id);
-  const reply = latestAgentReply(entries, agent.title ?? agent.id);
+  const cardMessages = useMemo(
+    () => timelineMessages(entries, agent.title ?? agent.id),
+    [entries, agent.title, agent.id],
+  );
+  const messages = useMemo(
+    () => cardMessages.slice(-(expanded ? 20 : 2)),
+    [cardMessages, expanded],
+  );
+  const reply = useMemo(
+    () => [...cardMessages].reverse().find((message) => message.role === "agent") ?? null,
+    [cardMessages],
+  );
   const summary = reply ? summarizeReply(reply.text) : null;
   const lastTimestamp = entries[entries.length - 1]?.timestamp ?? live?.lastActivityAt ?? null;
   const relative = formatRelativeTime(lastTimestamp, new Date());
@@ -168,7 +119,7 @@ function FollowedAgentCard({
           : "Could not read this summary aloud.",
       );
     } finally {
-      setReadState((current) => readAloudFinished(current));
+      setReadState("idle");
     }
   }, [summary, readState, renderSpeech, playAudio]);
 
@@ -212,17 +163,9 @@ function FollowedAgentCard({
               borderRadius: 9,
               alignItems: "center",
               justifyContent: "center",
-              borderWidth: 0,
             }}
           >
-            <View
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: 4,
-                backgroundColor: toneColor(status.tone, theme.colors),
-              }}
-            />
+            <StatusDot tone={status.tone} theme={theme} />
           </View>
         </Pressable>
         <Text
@@ -237,7 +180,7 @@ function FollowedAgentCard({
         <>
       <Pressable
         accessibilityLabel={expanded ? "Collapse message tail" : "Expand message tail"}
-        onPress={() => setExpanded((current) => pressCardBody(current))}
+        onPress={() => setExpanded((current) => !current)}
         style={{ gap: 4 }}
       >
         {error ? (
@@ -301,8 +244,7 @@ function FollowedAgentCard({
         </Text>
         <Pressable
           onPress={() => {
-            const latest = latestAgentReplyTimestamp(entries, agent.title ?? agent.id);
-            if (latest) onReplySeen?.(latest);
+            if (reply?.timestamp) onReplySeen?.(reply.timestamp);
             void openExternalUrl(receiptDeepLink(hostId, agent.id));
           }}
         >
@@ -344,39 +286,8 @@ function FollowedAgentChip({
     requiresAttention: snapshot.requiresAttention,
     lastActivityAt: snapshot.lastActivityAt,
   }));
-  const [entries, setEntries] = useState<ChatTimelineEntry[]>([]);
-  const limit = useRef(10);
+  const { entries } = useTimelineTail(agent.id, 10);
   const name = agent.title?.trim() || agent.id;
-
-  const loadTail = useCallback(async () => {
-    try {
-      const payload = await paseo.agents.ref(agent.id).timeline.refetch({
-        direction: "tail",
-        limit: limit.current,
-      });
-      setEntries(payload.entries as unknown as ChatTimelineEntry[]);
-    } catch {
-      setEntries([]);
-    }
-  }, [paseo, agent.id]);
-
-  useEffect(() => {
-    void loadTail();
-    const subscription = paseo.agents.ref(agent.id).timeline.subscribe((event) => {
-      const action = timelineEventAction(event);
-      if (action === "refetch") {
-        void loadTail();
-      } else if (action === "append") {
-        const entry = timelineEntryFromEvent(event, new Date().toISOString());
-        if (entry) setEntries((current) => [...current, entry]);
-      }
-    });
-    void subscription.ready.catch(() => {});
-    return () => {
-      void subscription.release();
-    };
-  }, [paseo, agent.id, loadTail]);
-
   const status = mapAgentStatus(live ?? agent);
   const unread = hasUnreadReply(entries, lastSeen, name);
   const initial = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
@@ -391,41 +302,12 @@ function FollowedAgentChip({
       }}
       style={{ alignItems: "center" }}
     >
-      <View
-        style={{
-          width: 30,
-          height: 30,
-          borderRadius: 15,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: unread ? theme.colors.accent : theme.colors.surface2,
-          borderWidth: unread ? 2 : 1,
-          borderColor: unread ? theme.colors.accent : theme.colors.border,
-        }}
-      >
-        <Text
-          style={{
-            color: unread ? theme.colors.accentForeground : theme.colors.foreground,
-            fontSize: 11,
-            fontWeight: unread ? "800" : "700",
-          }}
-        >
-          {initial}
-        </Text>
-        <View
-          style={{
-            position: "absolute",
-            right: -1,
-            bottom: -1,
-            width: 9,
-            height: 9,
-            borderRadius: 5,
-            backgroundColor: toneColor(status.tone, theme.colors),
-            borderWidth: 1,
-            borderColor: theme.colors.surface0,
-          }}
-        />
-      </View>
+      <StatusAvatar
+        tone={status.tone}
+        theme={theme}
+        label={initial}
+        lit={unread}
+      />
     </Pressable>
   );
 }
@@ -475,7 +357,10 @@ export function FollowedAgentsFooter({
     [agentId, pinnedAgentIds, agents],
   );
   const chips = useMemo(() => buildFooterChips(resolution.followed), [resolution.followed]);
-  const followedIds = resolution.followed.map((agent) => agent.id);
+  const followedIds = useMemo(
+    () => resolution.followed.map((agent) => agent.id),
+    [resolution.followed],
+  );
   const pickerOptions = useMemo(
     () => footerPickerOptions(agents, pickerQuery, followedIds),
     [agents, pickerQuery, followedIds],
@@ -549,35 +434,7 @@ export function FollowedAgentsFooter({
     onPress: () => void,
   ) => (
     <Pressable key={key} onPress={onPress} accessibilityLabel={label} style={{ alignItems: "center" }}>
-      <View
-        style={{
-          width: 30,
-          height: 30,
-          borderRadius: 15,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: theme.colors.surface2,
-          borderWidth: 1,
-          borderColor: theme.colors.border,
-        }}
-      >
-        <Text style={{ color: theme.colors.foreground, fontSize: 11, fontWeight: "700" }}>
-          {label}
-        </Text>
-        <View
-          style={{
-            position: "absolute",
-            right: -1,
-            bottom: -1,
-            width: 9,
-            height: 9,
-            borderRadius: 5,
-            backgroundColor: toneColor(tone, theme.colors),
-            borderWidth: 1,
-            borderColor: theme.colors.surface0,
-          }}
-        />
-      </View>
+      <StatusAvatar tone={tone} theme={theme} label={label} />
     </Pressable>
   );
 

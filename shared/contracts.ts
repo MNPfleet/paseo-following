@@ -7,7 +7,7 @@ export const routeRpc = defineRpc({
   input: z.object({
     currentAgentId: z.string(),
     workspaceId: z.string(),
-    hostId: z.string(),
+    hostId: z.string().nullable().optional(),
     args: z.string(),
     selectedTargetId: z.string().nullable().optional(),
   }),

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { agent } from "../test/agents";
 import {
   describeResolutionError,
   rankAgentsForPicker,
@@ -7,16 +8,6 @@ import {
   type AliasAgent,
 } from "./resolve";
 
-function agent(overrides: Partial<AliasAgent> & { id: string }): AliasAgent {
-  return {
-    title: overrides.id,
-    labels: {},
-    status: "idle",
-    archivedAt: null,
-    providerUnavailable: false,
-    ...overrides,
-  };
-}
 
 test("matches title case-insensitively and uniquely", () => {
   const agents = [agent({ id: "a1", title: "Reviewer" }), agent({ id: "a2", title: "Builder" })];

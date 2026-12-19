@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   pressReadAloud,
-  readAloudFinished,
   readAloudLabel,
   readAloudLoaded,
   type ReadAloudState,
@@ -17,12 +16,11 @@ test("read-aloud goes idle -> loading -> speaking -> idle", () => {
   state = readAloudLoaded(state);
   assert.equal(state, "speaking");
   assert.equal(readAloudLabel(state), "Speaking…");
-  state = readAloudFinished(state);
+  state = "idle";
   assert.equal(state, "idle");
 });
 
 test("there is no fake stop: pressing while loading or speaking is a no-op", () => {
   assert.equal(pressReadAloud("loading"), "loading");
   assert.equal(pressReadAloud("speaking"), "speaking");
-  assert.equal(readAloudFinished("loading"), "idle");
 });

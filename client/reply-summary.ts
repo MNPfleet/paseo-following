@@ -1,3 +1,5 @@
+import { stripFencedCode, stripInlineMarkdown, truncateWithEllipsis } from "../shared/text";
+
 export interface ReplySummary {
   headline: string;
   bullets: string[];
@@ -5,40 +7,16 @@ export interface ReplySummary {
   moreCount: number;
 }
 
-export interface SummaryLimits {
-  headline?: number;
-  bullet?: number;
-  bullets?: number;
-}
-
-const DEFAULT_LIMITS: Required<SummaryLimits> = {
-  headline: 120,
-  bullet: 80,
-  bullets: 2,
-};
+const HEADLINE_MAX = 120;
+const BULLET_MAX = 80;
+const BULLET_COUNT = 2;
 
 function trimPunctuation(text: string): string {
   return text.replace(/[.!?]+$/, "").trim();
 }
 
 function capText(text: string, max: number): string {
-  const trimmed = trimPunctuation(text);
-  if (trimmed.length <= max) return trimmed;
-  return `${trimmed.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
-}
-
-function stripMarkdown(text: string): string {
-  return text
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/`([^`]*)`/g, "$1")
-    .replace(/~~([^~]*)~~/g, "$1")
-    .replace(/\*\*([^*]*)\*\*/g, "$1")
-    .replace(/__([^_]*)__/g, "$1")
-    .replace(/(^|\s)[*_]([^*_]+)[*_](?=\s|$)/g, "$1$2")
-    .replace(/^\s*>\s?/, "")
-    .replace(/^\s*#{1,6}\s+/, "")
-    .trim();
+  return truncateWithEllipsis(trimPunctuation(text), max);
 }
 
 function stripListMarker(line: string): string {
@@ -70,12 +48,11 @@ function sentences(text: string): string[] {
  * dropped, inline markdown is unwrapped, and the headline is the first meaningful
  * sentence; bullets come from list lines and later sentences.
  */
-export function summarizeReply(text: string, limits: SummaryLimits = {}): ReplySummary {
-  const max = { ...DEFAULT_LIMITS, ...limits };
-  const withoutCode = text.replace(/```[\s\S]*?(?:```|$)/g, "");
+export function summarizeReply(text: string): ReplySummary {
+  const withoutCode = stripFencedCode(text);
   const lines = withoutCode
     .split("\n")
-    .map((line) => stripMarkdown(line))
+    .map((line) => stripInlineMarkdown(line))
     .filter((line) => line.length > 0);
 
   if (lines.length === 0) return { headline: "", bullets: [], moreCount: 0 };
@@ -88,7 +65,7 @@ export function summarizeReply(text: string, limits: SummaryLimits = {}): ReplyS
   const headlineSource = isListLine(headlineLine)
     ? stripListMarker(headlineLine)
     : headlineLine;
-  const headline = capText(firstSentence(headlineSource), max.headline);
+  const headline = capText(firstSentence(headlineSource), HEADLINE_MAX);
 
   const candidates: string[] = [];
   lines.forEach((line) => {
@@ -112,7 +89,7 @@ export function summarizeReply(text: string, limits: SummaryLimits = {}): ReplyS
       seen.add(candidate);
       return true;
     });
-  const bullets = unique.slice(0, max.bullets).map((bullet) => capText(bullet, max.bullet));
+  const bullets = unique.slice(0, BULLET_COUNT).map((bullet) => capText(bullet, BULLET_MAX));
   return {
     headline,
     bullets,

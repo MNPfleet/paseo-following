@@ -11,6 +11,7 @@ import {
 import {
   agentDisplayName,
   describeResolutionError,
+  isUnreachable,
   resolveAlias,
   type AliasAgent,
   type AliasResolution,
@@ -32,7 +33,7 @@ export interface RouteDeps {
 export interface RouteInput {
   currentAgentId: string;
   workspaceId: string;
-  hostId: string;
+  hostId?: string | null;
   args: string;
   /** A target chosen in the composer picker; used when `args` carries no alias. */
   selectedTargetId?: string | null;
@@ -243,7 +244,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
         recordStored: false,
       });
     }
-    if (selected.providerUnavailable === true || selected.status === "closed") {
+    if (isUnreachable(selected)) {
       return finish({
         state: "failed",
         target: { agentId: selected.id, name, workspaceId: selected.workspaceId ?? null, workspaceName: selected.workspaceName ?? null },

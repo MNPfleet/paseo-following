@@ -22,7 +22,6 @@ import {
   formatRelativeTime,
   replyTargetFor,
   rowSeat,
-  toggleIncludeAll,
   type PickerAgentSeat,
   type PickerRow,
 } from "./picker-model";
@@ -306,7 +305,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
         accessibilityRole="switch"
         accessibilityLabel="Include all workspaces"
         accessibilityState={{ checked: includeAll }}
-        onPress={() => setIncludeAll((current) => toggleIncludeAll(current))}
+        onPress={() => setIncludeAll((current) => !current)}
         style={{
           flexDirection: "row",
           alignItems: "center",

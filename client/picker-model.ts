@@ -66,11 +66,6 @@ export function toPickerSeat(agent: AliasAgent): PickerAgentSeat {
   };
 }
 
-/** Pressing the workspace-scope row flips it. */
-export function toggleIncludeAll(includeAll: boolean): boolean {
-  return !includeAll;
-}
-
 /** Default scope: open agents in this workspace; archived and closed agents never appear. */
 export function filterPickerAgents(
   agents: readonly AliasAgent[],

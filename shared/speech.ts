@@ -1,3 +1,5 @@
+import { collapseWhitespace, stripFencedCode, stripInlineMarkdown, truncateWithEllipsis } from "./text";
+
 export const MAX_SPEECH_CHARS = 600;
 export const DEFAULT_SPEECH_VOICE = "en_US-lessac-high";
 
@@ -15,21 +17,8 @@ export interface PiperVoice {
 
 /** Plain text for speech: fenced code and markdown markers removed, whitespace collapsed. */
 export function prepareSpeechText(text: string, max = MAX_SPEECH_CHARS): string {
-  const withoutCode = text.replace(/```[\s\S]*?(?:```|$)/g, " ");
-  const plain = withoutCode
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/`([^`]*)`/g, "$1")
-    .replace(/~~([^~]*)~~/g, "$1")
-    .replace(/\*\*([^*]*)\*\*/g, "$1")
-    .replace(/__([^_]*)__/g, "$1")
-    .replace(/(^|\s)[*_]([^*_]+)[*_](?=\s|$)/g, "$1$2")
-    .replace(/^\s*#{1,6}\s+/gm, "")
-    .replace(/^\s*>\s?/gm, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (plain.length <= max) return plain;
-  return `${plain.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
+  const plain = collapseWhitespace(stripInlineMarkdown(stripFencedCode(text)));
+  return truncateWithEllipsis(plain, max);
 }
 
 export function voiceIdForModel(filePath: string): string {

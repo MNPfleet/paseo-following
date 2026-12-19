@@ -9,10 +9,6 @@ export function readAloudLoaded(state: ReadAloudState): ReadAloudState {
   return state === "loading" ? "speaking" : state;
 }
 
-export function readAloudFinished(state: ReadAloudState): ReadAloudState {
-  return state === "idle" ? state : "idle";
-}
-
 export function readAloudLabel(state: ReadAloudState): string {
   if (state === "loading") return "Preparing speech…";
   if (state === "speaking") return "Speaking…";

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { collapseWhitespace, truncateWithEllipsis } from "./text";
 
 export const RECEIPT_KIND = "to-route-receipt";
 export const RECEIPT_VERSION = 1;
@@ -50,9 +51,7 @@ export type RouteResult = z.infer<typeof RouteResultSchema>;
 export const RECEIPT_PREVIEW_CHARS = 240;
 
 export function buildMessagePreview(message: string, max = RECEIPT_PREVIEW_CHARS): string {
-  const collapsed = message.replace(/\s+/g, " ").trim();
-  if (collapsed.length <= max) return collapsed;
-  return `${collapsed.slice(0, Math.max(0, max - 1))}…`;
+  return truncateWithEllipsis(collapseWhitespace(message), max);
 }
 
 /** What the target agent is doing right now, read from the live client state. */

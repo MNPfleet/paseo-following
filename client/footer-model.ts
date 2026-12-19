@@ -100,7 +100,7 @@ export interface ChatMessage {
   timestamp: string;
 }
 
-function allMessages(
+export function timelineMessages(
   entries: readonly ChatTimelineEntry[],
   agentName: string,
 ): ChatMessage[] {
@@ -118,7 +118,7 @@ function allMessages(
             : null;
     if (!role) return;
     const speaker =
-      role === "captain" ? "Captain" : agentName;
+      role === "captain" ? "Captain" : role === "system" ? "System" : agentName;
     const text = (item.text ?? item.message ?? "").trim();
     if (!text) return;
     const timestamp = entry.timestamp ?? "";
@@ -219,11 +219,6 @@ export function hasUnreadReply(
   return (Date.parse(latest) || 0) > (Date.parse(lastSeen) || 0);
 }
 
-/** Tapping the card body, away from its controls, flips the tail open or shut. */
-export function pressCardBody(expanded: boolean): boolean {
-  return !expanded;
-}
-
 /** One chip per followed agent, in followed order. */
 export function buildFooterChips(followed: readonly AliasAgent[]): FooterChip[] {
   return followed.map((agent) => {
@@ -247,7 +242,7 @@ export function tailMessages(
   agentName = "Agent",
 ): ChatMessage[] {
   if (limit <= 0) return [];
-  return allMessages(entries, agentName).slice(-limit);
+  return timelineMessages(entries, agentName).slice(-limit);
 }
 
 /** The most recent message the agent itself wrote, for the card summary. */
@@ -255,7 +250,7 @@ export function latestAgentReply(
   entries: readonly ChatTimelineEntry[],
   agentName = "Agent",
 ): ChatMessage | null {
-  return [...allMessages(entries, agentName)].reverse().find((message) => message.role === "agent") ?? null;
+  return [...timelineMessages(entries, agentName)].reverse().find((message) => message.role === "agent") ?? null;
 }
 
 export type TimelineEventAction = "refetch" | "append" | "ignore";

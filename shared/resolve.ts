@@ -110,6 +110,15 @@ function matchesTier(agent: AliasAgent, needle: string, tier: MatchKind): boolea
   });
 }
 
+/** The strongest tier this agent matches, or null. Keeps ranking and resolution aligned. */
+export function matchAgentTier(agent: AliasAgent, needle: string): MatchKind | null {
+  if (needle.length === 0) return null;
+  for (const tier of MATCH_TIERS) {
+    if (matchesTier(agent, needle, tier)) return tier;
+  }
+  return null;
+}
+
 function toCandidate(agent: AliasAgent): AliasCandidate {
   return {
     id: agent.id,
@@ -264,14 +273,8 @@ export function rankAgentsForPicker(
 ): AliasAgent[] {
   const needle = normalizeAlias(query);
   const scored = agents.map((agent, index) => {
-    let score = 3;
-    for (const name of aliasesFor(agent)) {
-      const normalized = normalizeAlias(name);
-      if (needle.length === 0) score = Math.min(score, 3);
-      else if (normalized === needle) score = Math.min(score, 0);
-      else if (normalized.startsWith(needle)) score = Math.min(score, 1);
-      else if (normalized.includes(needle)) score = Math.min(score, 2);
-    }
+    const tier = matchAgentTier(agent, needle);
+    const score = tier === null ? 3 : MATCH_TIERS.indexOf(tier);
     const workspaceRank =
       currentWorkspaceId !== undefined && agent.workspaceId === currentWorkspaceId ? 0 : 1;
     return { agent, score, workspaceRank, index };

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AliasAgent } from "../shared/resolve";
+import { agent } from "../test/agents";
 import {
   buildParticipantOptions,
   buildPickerGroups,
@@ -11,23 +12,10 @@ import {
   groupPickerSections,
   pickerEmptyState,
   replyTargetFor,
-  toggleIncludeAll,
   topPickerPick,
   type PickerAgentSeat,
 } from "./picker-model";
 
-function agent(overrides: Partial<AliasAgent> & { id: string }): AliasAgent {
-  return {
-    title: overrides.id,
-    labels: {},
-    status: "idle",
-    archivedAt: null,
-    workspaceId: "w1",
-    workspaceName: "Alpha",
-    lastUserMessageAt: null,
-    ...overrides,
-  };
-}
 
 const options = { currentWorkspaceId: "w1", includeAllWorkspaces: false, currentAgentId: "me" };
 
@@ -140,16 +128,11 @@ test("the quick reply row is the first keyboard row when present", () => {
   assert.equal(topPickerPick(rows)?.agentId, "parent");
 });
 
-test("pressing the workspace-scope row flips the toggle", () => {
-  assert.equal(toggleIncludeAll(false), true);
-  assert.equal(toggleIncludeAll(true), false);
-});
 
 test("the empty state explains the workspace scope and offers a one-tap switch", () => {
   const empty = pickerEmptyState(false, "");
   assert.equal(empty.message, "No other open agents in this workspace.");
   assert.equal(empty.actionLabel, "Show agents from all workspaces");
-  assert.equal(toggleIncludeAll(false), true);
 
   assert.deepEqual(pickerEmptyState(true, ""), { message: "No agents match.", actionLabel: null });
   assert.deepEqual(pickerEmptyState(false, "zzz"), { message: "No agents match.", actionLabel: null });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AliasAgent } from "../shared/resolve";
+import { agent } from "../test/agents";
 import {
   buildFooterChips,
   closeExpandedCard,
@@ -8,7 +9,6 @@ import {
   hasUnreadReply,
   latestAgentReplyTimestamp,
   mapAgentStatus,
-  pressCardBody,
   pressChip,
   pressFooterToggle,
   resolveFollowedAgents,
@@ -19,12 +19,6 @@ import {
   timelineEventAction,
 } from "./footer-model";
 
-function agent(
-  id: string,
-  overrides: Partial<AliasAgent> = {},
-): AliasAgent {
-  return { id, title: id, labels: {}, status: "idle", archivedAt: null, ...overrides };
-}
 
 test("followed agents are pins plus children, deduplicated and capped", () => {
   const agents = [
@@ -217,10 +211,6 @@ test("the dot's status tone does not depend on open or unread state", () => {
   assert.equal(chip.tone, "active");
 });
 
-test("tapping the card body toggles the message tail", () => {
-  assert.equal(pressCardBody(false), true);
-  assert.equal(pressCardBody(true), false);
-});
 
 test("the current agent never follows itself, even when pinned or listed as a child", () => {
   const agents = [
@@ -236,4 +226,13 @@ test("the current agent never follows itself, even when pinned or listed as a ch
   });
   assert.deepEqual(result.followed.map((entry) => entry.id), ["pinned", "child"]);
   assert.equal(result.overflow, 0);
+});
+
+test("system lines are labelled System, not the agent", () => {
+  const messages = tailMessages(
+    [{ timestamp: "2026-01-01T00:00:00.000Z", item: { type: "error", message: "boom" } }],
+    2,
+    "Ellis",
+  );
+  assert.equal(messages[0].speaker, "System");
 });
