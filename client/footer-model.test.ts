@@ -221,3 +221,19 @@ test("tapping the card body toggles the message tail", () => {
   assert.equal(pressCardBody(false), true);
   assert.equal(pressCardBody(true), false);
 });
+
+test("the current agent never follows itself, even when pinned or listed as a child", () => {
+  const agents = [
+    agent("me", { parentAgentId: "me", lastUserMessageAt: "2026-01-03T00:00:00Z" }),
+    agent("child", { parentAgentId: "me", lastUserMessageAt: "2026-01-02T00:00:00Z" }),
+    agent("pinned"),
+    agent("outsider", { parentAgentId: "someone-else" }),
+  ];
+  const result = resolveFollowedAgents({
+    currentAgentId: "me",
+    pinnedAgentIds: ["me", "pinned", "pinned"],
+    agents,
+  });
+  assert.deepEqual(result.followed.map((entry) => entry.id), ["pinned", "child"]);
+  assert.equal(result.overflow, 0);
+});

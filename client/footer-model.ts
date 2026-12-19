@@ -30,7 +30,7 @@ export function resolveFollowedAgents(input: {
     ...input.pinnedAgentIds,
     ...children.map((agent) => agent.id),
   ]) {
-    if (seen.has(id)) continue;
+    if (id === input.currentAgentId || seen.has(id)) continue;
     seen.add(id);
     const agent = byId.get(id);
     if (agent) resolved.push(agent);

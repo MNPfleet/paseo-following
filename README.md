@@ -70,8 +70,9 @@ Interactive agent chats get one compact, read-only footer item:
 - **Followed agents** are resolved explicitly: agents pinned in plugin settings
   (`pinnedAgentIds`) plus child agents of the current agent (whose
   `paseo.parent-agent-id` label points at it), deduplicated. At most five cards
-  render; the rest collapse into a summary row. There is no auto-follow of every
-  agent.
+  render; the rest collapse into a summary row. The current agent is always
+  excluded, even if it is pinned or matches its own child list; there is no
+  auto-follow of every agent.
 - **Each card** starts collapsed: status dot with live `useAgent` status
   (`Running` / `Finished` / `Needs attention`, plus error/unreachable states), the
   agent name, then a deterministic client-side summary of its latest reply (a
