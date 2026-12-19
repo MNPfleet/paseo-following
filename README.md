@@ -96,6 +96,25 @@ the sidebar (Users icon) or run `/room`; no agent tab or agent id is required.
   API is available on this Paseo version, so the fallback is an error path, not
   the normal path.
 
+### Per-agent footer cards
+
+Interactive agent chats get one compact, read-only footer item:
+
+- **Followed agents** are resolved explicitly: participants of the selected room
+  (or the first room when none is selected) plus agents pinned in plugin
+  settings (`pinnedAgentIds`). At most five cards render; the rest collapse into
+  a summary row. There is no auto-follow of every agent.
+- **Each card** starts collapsed: agent name, live status from `useAgent`
+  (`Running` / `Finished` / `Needs attention`, plus error/unreachable states), the
+  last one or two timeline messages, a relative time, and Open (via the
+  `paseo://` deep link). Expanding loads more messages.
+- **Live reads** use a tail `timeline.refetch` and `timeline.subscribe`.
+  `subscription_restored`, `replacement`, and `rewind` trigger a refetch; ordinary
+  timeline events append locally. Subscriptions are released on unmount or agent
+  change. There is no polling and no server hook.
+- **Strictly read-only:** the cards never send to or append into any agent's
+  timeline. Pin/unpin only changes plugin settings.
+
 Out of scope: auto-summaries between agents, cross-host rooms, reply mirroring
 into native tabs, LLM calls.
 
@@ -121,6 +140,9 @@ client/picker-model.ts  pure picker filtering, dedup grouping, and row ordering
 client/target-selection.ts    per-agent selected target state
 client/route-receipt.tsx timeline renderer
 client/room-screen.tsx  standalone Rooms screen, roster, transcript, and composer
+client/room-selection.ts  currently selected room, shared with footer cards
+client/chat-footer-followed.tsx  read-only followed-agent cards in agent chats
+client/footer-model.ts  pure followed-set, status, tail, and refetch decisions
 ```
 
 ## Development

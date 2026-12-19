@@ -26,6 +26,7 @@ import {
 } from "../shared/room";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import { buildParticipantOptions } from "./picker-model";
+import { setSelectedRoomId as setCurrentRoomId } from "./room-selection";
 import { ROOM_SCREEN_ID } from "./room-contribution";
 
 function nowIso(): string {
@@ -104,6 +105,10 @@ export function RoomsScreen({ theme, layout }: PluginScreenProps) {
   useEffect(() => {
     if (!selectedRoomId && rooms.length > 0) setSelectedRoomId(rooms[0].id);
   }, [rooms, selectedRoomId]);
+
+  useEffect(() => {
+    setCurrentRoomId(room?.id ?? null);
+  }, [room?.id]);
 
   useEffect(() => {
     if (!room) return;
