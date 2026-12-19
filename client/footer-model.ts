@@ -63,7 +63,7 @@ export function mapAgentStatus(
   agent: { status?: string; requiresAttention?: boolean } | null | undefined,
 ): CardStatus {
   if (!agent) return { label: "Unknown", tone: "muted" };
-  if (agent.requiresAttention) return { label: "Needs attention", tone: "warning" };
+  if (agent.requiresAttention) return { label: "Needs attention", tone: "danger" };
   switch (agent.status) {
     case "running":
       return { label: "Running", tone: "active" };

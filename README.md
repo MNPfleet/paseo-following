@@ -84,7 +84,7 @@ Interactive agent chats get one compact, read-only footer item:
   timeline events append locally. Subscriptions are released on unmount or agent
   change. There is no polling and no server hook.
 - **Compact by default:** a single horizontal row of initial chips with
-  status-colored dots and an attention badge, capped at six plus a `+N` chip.
+  status-colored dots (needs-attention uses the danger dot), capped at six plus a `+N` chip.
   A chip lights in the accent color when that agent has a reply newer than the
   stored last-seen marker; tapping the chip (or opening the agent) clears it.
   Tapping a chip opens that agent's card; the chevron expands the whole footer,

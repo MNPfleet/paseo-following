@@ -330,26 +330,6 @@ function FollowedAgentChip({
             borderColor: theme.colors.surface0,
           }}
         />
-        {status.label === "Needs attention" ? (
-          <View
-            style={{
-              position: "absolute",
-              right: -3,
-              top: -3,
-              minWidth: 11,
-              height: 11,
-              borderRadius: 6,
-              paddingHorizontal: 2,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: theme.colors.statusDanger,
-            }}
-          >
-            <Text style={{ color: theme.colors.accentForeground, fontSize: 8, fontWeight: "700" }}>
-              !
-            </Text>
-          </View>
-        ) : null}
       </View>
     </Pressable>
   );
@@ -442,7 +422,6 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
     key: string,
     label: string,
     tone: CardStatusTone,
-    attention: boolean,
     onPress: () => void,
   ) => (
     <Pressable key={key} onPress={onPress} accessibilityLabel={label} style={{ alignItems: "center" }}>
@@ -474,26 +453,6 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
             borderColor: theme.colors.surface0,
           }}
         />
-        {attention ? (
-          <View
-            style={{
-              position: "absolute",
-              right: -3,
-              top: -3,
-              minWidth: 11,
-              height: 11,
-              borderRadius: 6,
-              paddingHorizontal: 2,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: theme.colors.statusDanger,
-            }}
-          >
-            <Text style={{ color: theme.colors.accentForeground, fontSize: 8, fontWeight: "700" }}>
-              !
-            </Text>
-          </View>
-        ) : null}
       </View>
     </Pressable>
   );
@@ -541,9 +500,9 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
               );
             })}
             {chipSet.overflow > 0
-              ? chip(`overflow`, `+${chipSet.overflow}`, "muted", false, () => setCompact(false))
+              ? chip(`overflow`, `+${chipSet.overflow}`, "muted", () => setCompact(false))
               : null}
-            {!adding ? chip("add", "+", "muted", false, () => setAdding(true)) : null}
+            {!adding ? chip("add", "+", "muted", () => setAdding(true)) : null}
           </ScrollView>
           {expandedAgent ? (
             <FollowedAgentCard

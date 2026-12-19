@@ -71,7 +71,7 @@ test("live agent status maps to running, finished, or needs attention", () => {
   assert.deepEqual(mapAgentStatus({ status: "idle" }), { label: "Finished", tone: "success" });
   assert.deepEqual(mapAgentStatus({ status: "idle", requiresAttention: true }), {
     label: "Needs attention",
-    tone: "warning",
+    tone: "danger",
   });
   assert.equal(mapAgentStatus({ status: "closed" }).label, "Unreachable");
   assert.equal(mapAgentStatus(null).label, "Unknown");
@@ -124,7 +124,7 @@ test("compact chips keep followed order, cap with overflow, and carry status", (
   assert.equal(result.chips[0].initial, "E");
   assert.equal(result.chips[0].tone, "active");
   assert.equal(result.chips[1].attention, true);
-  assert.equal(result.chips[1].tone, "warning");
+  assert.equal(result.chips[1].tone, "danger");
 });
 
 test("unread replies are detected from timeline items and last-seen markers", () => {
@@ -149,5 +149,5 @@ test("reply and attention states combine on one chip", () => {
   );
   assert.equal(chips[0].attention, true);
   assert.equal(chips[0].unread, true);
-  assert.equal(chips[0].tone, "warning");
+  assert.equal(chips[0].tone, "danger");
 });
