@@ -1,23 +1,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { registerRoomCommand, registerRoomPanel, ROOM_PANEL_ID } from "./room-contribution";
+import {
+  registerRoomCommand,
+  registerRoomsScreen,
+  ROOM_SCREEN_ID,
+} from "./room-contribution";
 
-test("the client contribution registers the room panel and /room without throwing", async () => {
-  let panel: { id: string; title: string; Component: unknown } | undefined;
+test("the client contribution registers the Rooms screen, sidebar item, and /room", async () => {
+  let screen: { id: string; title: string; Component: unknown } | undefined;
+  let sidebar: { id: string; title: string; Component: unknown } | undefined;
   let command:
     | {
         name: string;
         context: string;
-        onSubmit(context: {
-          agent: { id: string };
-          workspaceLayout: { open(input: { panelId: string; params?: Record<string, string> }): void };
-        }): void;
+        onSubmit(context: { openScreen(input: { screenId: string }): void }): void;
       }
     | undefined;
   const client = {
-    addAgentPanel: (contribution: { id: string; title: string; Component: unknown }) => {
-      panel = contribution;
+    addScreen: (contribution: { id: string; title: string; Component: unknown }) => {
+      screen = contribution;
+      return () => {};
+    },
+    addSidebarHeaderItem: (contribution: { id: string; title: string; Component: unknown }) => {
+      sidebar = contribution;
       return () => {};
     },
     addSlashCommand: (contribution: unknown) => {
@@ -26,24 +32,21 @@ test("the client contribution registers the room panel and /room without throwin
     },
   } as unknown as PluginClientContext;
 
-  const StubPanel = (() => null) as unknown as Parameters<typeof registerRoomPanel>[1];
-  assert.doesNotThrow(() => registerRoomPanel(client, StubPanel));
+  const StubScreen = (() => null) as unknown as Parameters<typeof registerRoomsScreen>[1];
+  const StubSidebar = (() => null) as unknown as Parameters<typeof registerRoomsScreen>[2];
+  assert.doesNotThrow(() => registerRoomsScreen(client, StubScreen, StubSidebar));
   assert.doesNotThrow(() => registerRoomCommand(client));
 
-  assert.equal(panel?.id, ROOM_PANEL_ID);
-  assert.equal(panel?.title, "Room");
-  assert.equal(panel?.Component, StubPanel);
+  assert.equal(screen?.id, ROOM_SCREEN_ID);
+  assert.equal(screen?.title, "Rooms");
+  assert.equal(screen?.Component, StubScreen);
+  assert.equal(sidebar?.id, ROOM_SCREEN_ID);
+  assert.equal(sidebar?.title, "Rooms");
+  assert.equal(sidebar?.Component, StubSidebar);
   assert.equal(command?.name, "room");
   assert.equal(command?.context, "agent");
 
-  const opened: Array<{ panelId: string; params?: Record<string, string> }> = [];
-  command?.onSubmit({
-    agent: { id: "a1" },
-    workspaceLayout: {
-      open: (input) => {
-        opened.push(input);
-      },
-    },
-  });
-  assert.deepEqual(opened, [{ panelId: ROOM_PANEL_ID, params: { agentId: "a1" } }]);
+  const opened: Array<{ screenId: string }> = [];
+  command?.onSubmit({ openScreen: (input) => opened.push(input) });
+  assert.deepEqual(opened, [{ screenId: ROOM_SCREEN_ID }]);
 });

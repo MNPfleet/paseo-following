@@ -245,3 +245,19 @@ export function replyTargetFor(
   if (parentSeat.status === "closed") return null;
   return parentSeat;
 }
+
+/** Searchable participant choices, excluding agents already in the room. */
+export function buildParticipantOptions(
+  agents: readonly AliasAgent[],
+  query: string,
+  existingIds: readonly string[],
+  limit = 8,
+): PickerTargetGroup[] {
+  return buildPickerGroups(
+    agents,
+    { currentWorkspaceId: "", includeAllWorkspaces: true },
+    query,
+  )
+    .filter((group) => !existingIds.includes(group.primary.agentId))
+    .slice(0, limit);
+}

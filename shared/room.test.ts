@@ -22,7 +22,6 @@ function storeWithRoom() {
     {
       id: "r1",
       name: "Bridge",
-      workspaceId: "w1",
       participants: ["a1"],
       defaultRecipientId: "a1",
     },
@@ -32,41 +31,35 @@ function storeWithRoom() {
 
 test("room store creates, lists by workspace, renames, and deletes", () => {
   let store = storeWithRoom();
-  store = createRoom(
-    store,
-    { id: "r2", name: "Elsewhere", workspaceId: "w2", participants: ["b1"] },
-    later,
-  );
-  assert.deepEqual(listRooms(store, "w1").map((room) => room.id), ["r1"]);
-  assert.deepEqual(listRooms(store, "w2").map((room) => room.id), ["r2"]);
+  store = createRoom(store, { id: "r2", name: "Elsewhere", participants: ["b1"] }, later);
+  assert.deepEqual(listRooms(store).map((room) => room.id), ["r2", "r1"]);
 
   store = renameRoom(store, "r1", "  Flight deck  ", later);
-  assert.equal(listRooms(store, "w1")[0].name, "Flight deck");
-  assert.equal(listRooms(store, "w1")[0].updatedAt, later);
+  assert.equal(listRooms(store).find((room) => room.id === "r1")?.name, "Flight deck");
 
   store = deleteRoom(store, "r1");
-  assert.deepEqual(listRooms(store, "w1"), []);
+  assert.deepEqual(listRooms(store).map((room) => room.id), ["r2"]);
 });
 
 test("participants and the default recipient stay consistent", () => {
   let store = storeWithRoom();
   store = addParticipant(store, "r1", "a2", later);
   store = addParticipant(store, "r1", "a2", later);
-  assert.deepEqual(listRooms(store, "w1")[0].participants, ["a1", "a2"]);
+  assert.deepEqual(listRooms(store).find((room) => room.id === "r1")?.participants, ["a1", "a2"]);
 
   store = setDefaultRecipient(store, "r1", "a2", later);
-  assert.equal(listRooms(store, "w1")[0].defaultRecipientId, "a2");
+  assert.equal(listRooms(store).find((room) => room.id === "r1")?.defaultRecipientId, "a2");
   assert.throws(() => setDefaultRecipient(store, "r1", "ghost", later), /not a participant/);
 
   store = removeParticipant(store, "r1", "a2", later);
-  assert.deepEqual(listRooms(store, "w1")[0].participants, ["a1"]);
-  assert.equal(listRooms(store, "w1")[0].defaultRecipientId, "a1");
+  assert.deepEqual(listRooms(store).find((room) => room.id === "r1")?.participants, ["a1"]);
+  assert.equal(listRooms(store).find((room) => room.id === "r1")?.defaultRecipientId, "a1");
 });
 
 test("the composer recipient is the roster selection, else the room master", () => {
   let store = storeWithRoom();
   store = addParticipant(store, "r1", "a2", later);
-  const room = listRooms(store, "w1")[0];
+  const room = listRooms(store).find((candidate) => candidate.id === "r1")!;
   assert.equal(roomRecipient(room), "a1");
   assert.equal(roomRecipient(room, "a2"), "a2");
   assert.equal(roomRecipient(room, "ghost"), "a1");

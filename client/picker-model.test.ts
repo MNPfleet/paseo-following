@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AliasAgent } from "../shared/resolve";
 import {
+  buildParticipantOptions,
   buildPickerGroups,
   filterPickerAgents,
   flattenPickerRows,
@@ -164,4 +165,20 @@ test("sections put the current workspace first and label the others", () => {
   assert.deepEqual(sections.map((section) => section.workspaceName), ["Alpha", "Beta"]);
   assert.equal(sections[0].isCurrent, true);
   assert.equal(sections[1].groups.length, 2);
+});
+
+test("participant options reuse the picker model and exclude existing members", () => {
+  const agents = [
+    agent({ id: "a1", title: "Ellis", workspaceId: "w1", workspaceName: "Alpha" }),
+    agent({ id: "a2", title: "Ellis Helper", workspaceId: "w2", workspaceName: "Beta" }),
+    agent({ id: "a3", title: "Builder", workspaceId: "w1", workspaceName: "Alpha" }),
+  ];
+  assert.deepEqual(
+    buildParticipantOptions(agents, "", ["a1"]).map((group) => group.primary.agentId),
+    ["a3", "a2"],
+  );
+  assert.deepEqual(
+    buildParticipantOptions(agents, "ellis", []).map((group) => group.primary.agentId),
+    ["a1", "a2"],
+  );
 });

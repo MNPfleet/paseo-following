@@ -1,36 +1,31 @@
+import type { ComponentType } from "react";
 import type {
-  ComponentType,
-} from "react";
-import type {
-  PluginAgentPanelProps,
   PluginClientContext,
+  PluginScreenProps,
+  PluginSidebarItemProps,
 } from "@getpaseo/plugin/client";
 
-export const ROOM_PANEL_ID = "room";
+export const ROOM_SCREEN_ID = "rooms";
 
-/** Registers the Room tab in workspace and explorer panel launchers. */
-export function registerRoomPanel(
+/** Registers the standalone Rooms screen and its sidebar entry. */
+export function registerRoomsScreen(
   client: PluginClientContext,
-  Component: ComponentType<PluginAgentPanelProps>,
+  Screen: ComponentType<PluginScreenProps>,
+  SidebarItem: ComponentType<PluginSidebarItemProps>,
 ): void {
-  client.addAgentPanel({
-    id: ROOM_PANEL_ID,
-    title: "Room",
-    icon: "Users",
-    locations: ["workspace", "explorer"],
-    Component,
-  });
+  client.addScreen({ id: ROOM_SCREEN_ID, title: "Rooms", Component: Screen });
+  client.addSidebarHeaderItem({ id: ROOM_SCREEN_ID, title: "Rooms", Component: SidebarItem });
 }
 
-/** Always-available entry point when the tab menu does not list the panel. */
+/** Always-available shortcut to the same standalone screen. */
 export function registerRoomCommand(client: PluginClientContext): void {
   client.addSlashCommand({
     name: "room",
-    description: "Open the agent room",
+    description: "Open the rooms screen",
     argumentHint: "",
     context: "agent",
-    onSubmit({ agent, workspaceLayout }) {
-      workspaceLayout.open({ panelId: ROOM_PANEL_ID, params: { agentId: agent.id } });
+    onSubmit({ openScreen }) {
+      openScreen({ screenId: ROOM_SCREEN_ID });
     },
   });
 }

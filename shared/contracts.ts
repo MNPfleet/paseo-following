@@ -23,7 +23,7 @@ const RoomMutationResultSchema = z.object({
 
 export const roomListRpc = defineRpc({
   name: "room.list",
-  input: z.object({ workspaceId: z.string() }),
+  input: z.object({}),
   output: z.object({ rooms: z.array(RoomSchema) }),
 });
 
@@ -35,6 +35,17 @@ export const roomSaveRpc = defineRpc({
 
 export const roomDeleteRpc = defineRpc({
   name: "room.delete",
-  input: z.object({ roomId: z.string(), workspaceId: z.string() }),
+  input: z.object({ roomId: z.string() }),
+  output: RoomMutationResultSchema,
+});
+
+export const roomSendRpc = defineRpc({
+  name: "room.send",
+  input: z.object({
+    roomId: z.string(),
+    recipientId: z.string(),
+    masterId: z.string().nullable().optional(),
+    message: z.string(),
+  }),
   output: RoomMutationResultSchema,
 });

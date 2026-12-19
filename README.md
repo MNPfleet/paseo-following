@@ -65,35 +65,36 @@ cross-host delivery, LLM calls.
 
 ## Milestone 2: Room view
 
-A Room agent panel gives the captain one shared place to talk to several agents
-without broadcasting. Open it from a workspace's panel launcher, or run
-`/room` in an agent composer if the launcher does not list it:
+Rooms are a standalone plugin screen, not a session chat. Open **Rooms** from
+the sidebar (Users icon) or run `/room`; no agent tab or agent id is required.
 
-- **Rooms** are stored in plugin storage at
-  `$PASEO_HOME/plugin-data/to-router/rooms.json` (default `~/.paseo`), scoped to
-  the workspace that created them. Each room has an id, name, participant agent
-  ids, one default recipient (the room master), and created/updated timestamps.
-  Create, rename, delete, add/remove participants, and change the master inline.
+- **Rooms** are global (not workspace-scoped) and stored in plugin storage at
+  `$PASEO_HOME/plugin-data/to-router/rooms.json` (default `~/.paseo`). Each room
+  has an id, name, participant agent ids, one default recipient (the room
+  master), and created/updated timestamps. Create, rename, delete, add/remove
+  participants, and change the master inline.
 - **Roster strip** lists participants with the master marked `★` and the current
   composer target marked. Tap a participant to target it; the master is the
   default when nothing else is selected.
+- **Participants** are added and removed through a searchable agent picker
+  reusing the `/to` picker model (workspace-grouped, name-deduped, filtered) —
+  there is no raw alias text box.
 - **Composer** sends only to the selected recipient (the room master by
-  default) through the existing `/to` routing path: same aliasing, receipts,
-  4000-character limit, and routing log. Nothing is broadcast and no shared
-  transcript is sent to agents.
+  default). The daemon queues the message to that one agent, writes the same
+  routing record format to the routing log, enforces the 4000-character limit,
+  and appends a best-effort receipt to the room master's timeline. Nothing is
+  broadcast and no shared transcript is sent to agents. `/to` keeps its own
+  alias, receipt, and cross-workspace behavior unchanged.
 - **Merged transcript** reads each participant's timeline through
   `paseo.agents.ref(agentId).timeline.refetch(...)` and merges messages by
   timestamp with speaker labels. Assistant messages are labelled with the
   participant, user messages as `Captain`, and errors/notifications as system
   rows.
-- **Fallback** if a participant timeline cannot be read: the panel says which
+- **Fallback** if a participant timeline cannot be read: the screen says which
   reads failed and shows the messages routed from this room in the current
   session instead of pretending the transcript is complete. The timeline read
   API is available on this Paseo version, so the fallback is an error path, not
   the normal path.
-- **Adding agents** reuses the alias resolver (exact, unique prefix, unique
-  substring, cross-workspace fallback), so the same names the `/to` picker knows
-  work here.
 
 Out of scope: auto-summaries between agents, cross-host rooms, reply mirroring
 into native tabs, LLM calls.
@@ -102,7 +103,7 @@ into native tabs, LLM calls.
 
 ```
 paseo-plugin.json       plugin manifest (id: to-router)
-index.client.tsx        registers /to, the picker pill, receipt renderer, and room panel
+index.client.tsx        registers /to, the picker pill, receipt renderer, Rooms screen, and /room
 index.server.ts         registers the route and room RPC handlers
 shared/parse.ts         pure /to argument parser
 shared/resolve.ts       pure alias resolver (exact/prefix/substring, workspaces)
@@ -119,7 +120,7 @@ client/route-target-pill.tsx  target picker pill and searchable popover
 client/picker-model.ts  pure picker filtering, dedup grouping, and row ordering
 client/target-selection.ts    per-agent selected target state
 client/route-receipt.tsx timeline renderer
-client/room-panel.tsx   room roster, merged transcript, and composer
+client/room-screen.tsx  standalone Rooms screen, roster, transcript, and composer
 ```
 
 ## Development

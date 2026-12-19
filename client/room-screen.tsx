@@ -1,13 +1,13 @@
-import type { PluginAgentPanelProps } from "@getpaseo/plugin/client";
+import type { PluginScreenProps, PluginSidebarItemProps } from "@getpaseo/plugin/client";
 import { usePaseo, useRpc } from "@getpaseo/plugin/client";
-import { ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
+import { ScrollView, SidebarRow, TextInput } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import {
   roomDeleteRpc,
   roomListRpc,
   roomSaveRpc,
-  routeRpc,
+  roomSendRpc,
 } from "../shared/contracts";
 import {
   addParticipant,
@@ -24,12 +24,9 @@ import {
   type RoomStore,
   type RoomTimelineEntryLike,
 } from "../shared/room";
-import {
-  describeResolutionError,
-  resolveAlias,
-  toAliasAgents,
-  type AliasAgent,
-} from "../shared/resolve";
+import { toAliasAgents, type AliasAgent } from "../shared/resolve";
+import { buildParticipantOptions } from "./picker-model";
+import { ROOM_SCREEN_ID } from "./room-contribution";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -43,26 +40,30 @@ function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : "Room operation failed.";
 }
 
-export function RoomPanel({
-  agentId,
-  workspaceId,
-  host,
-  theme,
-  layout,
-}: PluginAgentPanelProps) {
+export function RoomsSidebarItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
+  return (
+    <SidebarRow
+      icon="Users"
+      label="Rooms"
+      active={currentScreen?.screenId === ROOM_SCREEN_ID}
+      onPress={() => openScreen({ screenId: ROOM_SCREEN_ID })}
+    />
+  );
+}
+
+export function RoomsScreen({ theme, layout }: PluginScreenProps) {
   const paseo = usePaseo();
   const listRoomsRpc = useRpc(roomListRpc);
   const saveRoomRpc = useRpc(roomSaveRpc);
   const deleteRoomRpc = useRpc(roomDeleteRpc);
-  const route = useRpc(routeRpc);
+  const sendRoomRpc = useRpc(roomSendRpc);
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [agents, setAgents] = useState<AliasAgent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
-  const [newParticipant, setNewParticipant] = useState("");
-  const [participantError, setParticipantError] = useState<string | null>(null);
+  const [participantQuery, setParticipantQuery] = useState("");
   const [selectedRecipientId, setSelectedRecipientId] = useState<string | null>(null);
   const [composerText, setComposerText] = useState("");
   const [transcript, setTranscript] = useState<RoomMessage[]>([]);
@@ -76,6 +77,10 @@ export function RoomPanel({
     [agentById],
   );
   const store: RoomStore = useMemo(() => ({ version: 1, rooms }), [rooms]);
+  const participantOptions = useMemo(
+    () => buildParticipantOptions(agents, participantQuery, room?.participants ?? []),
+    [agents, participantQuery, room?.participants],
+  );
 
   const loadAgents = useCallback(async () => {
     const [agentList, workspaceList] = await Promise.all([
@@ -87,9 +92,9 @@ export function RoomPanel({
   }, [paseo]);
 
   const loadRooms = useCallback(async () => {
-    const result = await listRoomsRpc({ workspaceId });
+    const result = await listRoomsRpc({});
     setRooms(result.rooms);
-  }, [listRoomsRpc, workspaceId]);
+  }, [listRoomsRpc]);
 
   useEffect(() => {
     void loadAgents().catch((loadError) => setError(errorMessage(loadError)));
@@ -121,10 +126,10 @@ export function RoomPanel({
 
   const createNewRoom = useCallback(async () => {
     const id = newRoomId();
-    const next = createRoom(store, { id, name: "New room", workspaceId }, nowIso());
+    const next = createRoom(store, { id, name: "New room" }, nowIso());
     setSelectedRoomId(id);
     await persistStore(next, id);
-  }, [store, workspaceId, persistStore]);
+  }, [store, persistStore]);
 
   const rename = useCallback(async () => {
     if (!room || !draftName.trim()) return;
@@ -133,7 +138,7 @@ export function RoomPanel({
 
   const removeRoom = useCallback(async () => {
     if (!room) return;
-    const result = await deleteRoomRpc({ roomId: room.id, workspaceId });
+    const result = await deleteRoomRpc({ roomId: room.id });
     if (!result.ok) {
       setError(result.error ?? "Could not delete the room.");
       return;
@@ -141,26 +146,20 @@ export function RoomPanel({
     const next = deleteRoom(store, room.id);
     setRooms(next.rooms);
     setSelectedRoomId(next.rooms[0]?.id ?? null);
-  }, [room, deleteRoomRpc, workspaceId, store]);
+  }, [room, deleteRoomRpc, store]);
 
-  const addRoomParticipant = useCallback(async () => {
-    if (!room || !newParticipant.trim()) return;
-    const resolution = resolveAlias(agents, newParticipant, {
-      currentAgentId: agentId,
-      currentWorkspaceId: workspaceId,
-    });
-    if (resolution.kind !== "matched") {
-      setParticipantError(describeResolutionError(resolution));
-      return;
-    }
-    setParticipantError(null);
-    setNewParticipant("");
-    let next = addParticipant(store, room.id, resolution.agent.id, nowIso());
-    if (!room.defaultRecipientId) {
-      next = setDefaultRecipient(next, room.id, resolution.agent.id, nowIso());
-    }
-    await persistStore(next, room.id);
-  }, [room, newParticipant, agents, agentId, workspaceId, store, persistStore]);
+  const addRoomParticipant = useCallback(
+    async (participantId: string) => {
+      if (!room) return;
+      let next = addParticipant(store, room.id, participantId, nowIso());
+      if (!room.defaultRecipientId) {
+        next = setDefaultRecipient(next, room.id, participantId, nowIso());
+      }
+      setParticipantQuery("");
+      await persistStore(next, room.id);
+    },
+    [room, store, persistStore],
+  );
 
   const removeRoomParticipant = useCallback(
     async (participantId: string) => {
@@ -225,45 +224,32 @@ export function RoomPanel({
       return;
     }
     const text = composerText.trim();
-    setComposerText("");
-    const result = await route({
-      currentAgentId: agentId,
-      workspaceId,
-      hostId: host.id,
-      args: text,
-      selectedTargetId: recipientId,
-      forceSelectedTarget: true,
+    const result = await sendRoomRpc({
+      roomId: room.id,
+      recipientId,
+      masterId: room.defaultRecipientId,
+      message: text,
     });
-    if (result.error) {
-      setError(result.error);
-      setComposerText(text);
+    if (!result.ok) {
+      setError(result.error ?? "Could not send the message.");
       return;
     }
-    const targetName = nameFor(recipientId);
+    setError(null);
+    setComposerText("");
     setSentMessages((current) => [
       ...current,
       {
         id: `sent:${Date.now()}:${Math.random()}`,
         agentId: recipientId,
-        speaker: `You → ${targetName}`,
+        speaker: `You → ${nameFor(recipientId)}`,
         role: "captain",
         text,
         timestamp: new Date().toISOString(),
       },
     ]);
-  }, [
-    room,
-    composerText,
-    selectedRecipientId,
-    route,
-    agentId,
-    workspaceId,
-    host.id,
-    nameFor,
-  ]);
+  }, [room, composerText, selectedRecipientId, sendRoomRpc, nameFor]);
 
-  const transcriptToShow =
-    transcript.length > 0 ? transcript : sentMessages;
+  const transcriptToShow = transcript.length > 0 ? transcript : sentMessages;
   const muted = { color: theme.colors.foregroundMuted };
 
   return (
@@ -393,29 +379,39 @@ export function RoomPanel({
             </Pressable>
           ) : null}
 
-          <View style={{ flexDirection: "row", gap: 6 }}>
-            <TextInput
-              value={newParticipant}
-              onChangeText={setNewParticipant}
-              onSubmitEditing={() => void addRoomParticipant()}
-              placeholder="Add agent by alias, prefix, or name"
-              placeholderTextColor={theme.colors.foregroundMuted}
-              style={{
-                flex: 1,
-                color: theme.colors.foreground,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                borderRadius: 8,
-                paddingHorizontal: 8,
-                paddingVertical: 6,
-              }}
-            />
-            <Pressable onPress={() => void addRoomParticipant()}>
-              <Text style={{ color: theme.colors.accent }}>Add</Text>
-            </Pressable>
-          </View>
-          {participantError ? (
-            <Text style={{ color: theme.colors.statusDanger, fontSize: 12 }}>{participantError}</Text>
+          <TextInput
+            value={participantQuery}
+            onChangeText={setParticipantQuery}
+            placeholder="Search agents to add"
+            placeholderTextColor={theme.colors.foregroundMuted}
+            style={{
+              color: theme.colors.foreground,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              borderRadius: 8,
+              paddingHorizontal: 8,
+              paddingVertical: 6,
+            }}
+          />
+          {participantQuery.trim().length > 0 ? (
+            <ScrollView style={{ maxHeight: 140 }}>
+              {participantOptions.map((group) => (
+                <Pressable
+                  key={group.key}
+                  onPress={() => void addRoomParticipant(group.primary.agentId)}
+                  style={{ paddingVertical: 5, paddingHorizontal: 6 }}
+                >
+                  <Text style={{ color: theme.colors.foreground }}>
+                    {group.name}
+                    {group.count > 1 ? ` ×${group.count}` : ""} · {group.primary.status} ·{" "}
+                    {group.primary.workspaceName ?? "unknown workspace"}
+                  </Text>
+                </Pressable>
+              ))}
+              {participantOptions.length === 0 ? (
+                <Text style={muted}>No matching agents.</Text>
+              ) : null}
+            </ScrollView>
           ) : null}
 
           <Text style={[muted, { fontSize: 12 }]}>

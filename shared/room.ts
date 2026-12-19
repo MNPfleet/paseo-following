@@ -3,7 +3,6 @@ import { z } from "zod";
 export const RoomSchema = z.object({
   id: z.string(),
   name: z.string(),
-  workspaceId: z.string(),
   participants: z.array(z.string()),
   defaultRecipientId: z.string().nullable(),
   createdAt: z.string(),
@@ -43,10 +42,10 @@ export function upsertRoom(store: RoomStore, room: Room): RoomStore {
   };
 }
 
-export function listRooms(store: RoomStore, workspaceId: string): Room[] {
-  return store.rooms
-    .filter((room) => room.workspaceId === workspaceId)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name));
+export function listRooms(store: RoomStore): Room[] {
+  return [...store.rooms].sort(
+    (a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name),
+  );
 }
 
 export function createRoom(
@@ -54,7 +53,6 @@ export function createRoom(
   input: {
     id: string;
     name: string;
-    workspaceId: string;
     defaultRecipientId?: string | null;
     participants?: readonly string[];
   },
@@ -68,7 +66,6 @@ export function createRoom(
   const room: Room = {
     id: input.id,
     name: input.name.trim(),
-    workspaceId: input.workspaceId,
     participants,
     defaultRecipientId,
     createdAt: now,
