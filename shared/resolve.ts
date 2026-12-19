@@ -1,8 +1,11 @@
+import { agentReference, type AgentReference } from "./agent-reference";
+import { isAgentStatus, isClosedStatus, type AgentStatus } from "./agent-status";
+
 export interface AliasAgent {
   id: string;
   title: string | null;
   labels: Readonly<Record<string, string>>;
-  status: string;
+  status: AgentStatus;
   archivedAt?: string | null;
   providerUnavailable?: boolean;
   workspaceId?: string | null;
@@ -13,12 +16,7 @@ export interface AliasAgent {
   parentAgentId?: string | null;
 }
 
-export interface AliasCandidate {
-  id: string;
-  name: string;
-  workspaceId?: string | null;
-  workspaceName?: string | null;
-}
+export interface AliasCandidate extends AgentReference {}
 
 export type MatchKind = "exact" | "prefix" | "substring";
 
@@ -60,7 +58,7 @@ export function toAliasAgents(
     id: agent.id,
     title: agent.title,
     labels: agent.labels ?? {},
-    status: agent.status,
+    status: isAgentStatus(agent.status) ? agent.status : "idle",
     archivedAt: agent.archivedAt ?? null,
     providerUnavailable: agent.providerUnavailable === true,
     workspaceId: agent.workspaceId ?? null,
@@ -94,7 +92,7 @@ export function isArchived(agent: AliasAgent): boolean {
 }
 
 export function isUnreachable(agent: AliasAgent): boolean {
-  return agent.providerUnavailable === true || agent.status === "closed";
+  return agent.providerUnavailable === true || isClosedStatus(agent.status);
 }
 
 export function normalizeAlias(value: string): string {
@@ -120,12 +118,12 @@ export function matchAgentTier(agent: AliasAgent, needle: string): MatchKind | n
 }
 
 function toCandidate(agent: AliasAgent): AliasCandidate {
-  return {
+  return agentReference({
     id: agent.id,
     name: agentDisplayName(agent),
-    workspaceId: agent.workspaceId ?? null,
-    workspaceName: agent.workspaceName ?? null,
-  };
+    workspaceId: agent.workspaceId,
+    workspaceName: agent.workspaceName,
+  });
 }
 
 function matchPool(

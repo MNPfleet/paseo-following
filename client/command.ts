@@ -23,7 +23,7 @@ export function registerToCommand(client: PluginClientContext): void {
         workspaceId: workspace.id,
         hostId: workspace.hostId,
         args,
-        selectedTargetId: selected?.agentId ?? null,
+        selectedTargetId: selected?.id ?? null,
       });
       if (result.error && result.status === "failed") {
         const receiptNote =

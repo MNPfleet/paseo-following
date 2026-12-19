@@ -1,9 +1,7 @@
-export interface SelectedTarget {
-  agentId: string;
-  name: string;
+import type { AgentReference } from "../shared/agent-reference";
+
+export interface SelectedTarget extends AgentReference {
   status: string;
-  workspaceId: string | null;
-  workspaceName: string | null;
 }
 
 const selections = new Map<string, SelectedTarget>();

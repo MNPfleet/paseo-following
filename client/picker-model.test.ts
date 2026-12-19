@@ -28,9 +28,9 @@ test("groups by name and keeps the most recently active seat", () => {
   const ellis = groups.find((group) => group.name.toLowerCase() === "ellis");
   assert.ok(ellis);
   assert.equal(ellis.count, 2);
-  assert.equal(ellis.primary.agentId, "new");
+  assert.equal(ellis.primary.id, "new");
   assert.equal(ellis.workspaceName, "Beta");
-  assert.deepEqual(ellis.seats.map((seat) => seat.agentId), ["new", "old"]);
+  assert.deepEqual(ellis.seats.map((seat) => seat.id), ["new", "old"]);
 });
 
 test("closed and archived agents are filtered out", () => {
@@ -78,7 +78,7 @@ test("the top row is the most recent group's primary seat", () => {
   ]);
   const rows = flattenPickerRows(groupPickerSections(groups, "w1"), new Set());
   assert.equal(rows[0].kind, "group");
-  assert.equal(topPickerPick(rows)?.agentId, "newer");
+  assert.equal(topPickerPick(rows)?.id, "newer");
 });
 
 test("expanded seats are rows and the list is capped at 20", () => {
@@ -105,7 +105,7 @@ test("relative recency is compact and stable", () => {
 });
 
 const parentSeat: PickerAgentSeat = {
-  agentId: "parent",
+  id: "parent",
   name: "Captain",
   status: "idle",
   workspaceId: "w1",
@@ -114,7 +114,7 @@ const parentSeat: PickerAgentSeat = {
 };
 
 test("the quick reply row appears only for an active parent", () => {
-  assert.equal(replyTargetFor({ parentAgentId: "parent" }, parentSeat)?.agentId, "parent");
+  assert.equal(replyTargetFor({ parentAgentId: "parent" }, parentSeat)?.id, "parent");
   assert.equal(replyTargetFor({ parentAgentId: null }, parentSeat), null);
   assert.equal(replyTargetFor({ parentAgentId: "parent" }, { ...parentSeat, status: "closed" }), null);
   assert.equal(replyTargetFor({ parentAgentId: "other" }, parentSeat), null);
@@ -125,7 +125,7 @@ test("the quick reply row is the first keyboard row when present", () => {
   const groups = groupPickerAgents([agent({ id: "a1", title: "Ellis" })]);
   const rows = flattenPickerRows(groupPickerSections(groups, "w1"), new Set(), 20, parentSeat);
   assert.equal(rows[0].kind, "reply");
-  assert.equal(topPickerPick(rows)?.agentId, "parent");
+  assert.equal(topPickerPick(rows)?.id, "parent");
 });
 
 
@@ -157,11 +157,11 @@ test("participant options reuse the picker model and exclude existing members", 
     agent({ id: "a3", title: "Builder", workspaceId: "w1", workspaceName: "Alpha" }),
   ];
   assert.deepEqual(
-    buildParticipantOptions(agents, "", ["a1"]).map((group) => group.primary.agentId),
+    buildParticipantOptions(agents, "", ["a1"]).map((group) => group.primary.id),
     ["a3", "a2"],
   );
   assert.deepEqual(
-    buildParticipantOptions(agents, "ellis", []).map((group) => group.primary.agentId),
+    buildParticipantOptions(agents, "ellis", []).map((group) => group.primary.id),
     ["a1", "a2"],
   );
 });

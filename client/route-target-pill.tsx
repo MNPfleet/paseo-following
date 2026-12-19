@@ -87,7 +87,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
   const parentSeat = useMemo<PickerAgentSeat | null>(() => {
     if (!parentAgent || !parentId || parentAgent.id !== parentId) return null;
     return {
-      agentId: parentAgent.id,
+      id: parentAgent.id,
       name: parentAgent.title ?? parentAgent.id,
       status: parentAgent.status,
       workspaceId: parentAgent.workspaceId,
@@ -162,8 +162,8 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
       { currentWorkspaceId: workspaceId, includeAllWorkspaces: true, currentAgentId: agentId },
       "",
     );
-    const group = all.find((candidate) => candidate.seats.some((seat) => seat.agentId === remembered));
-    const seat = group?.seats.find((candidate) => candidate.agentId === remembered);
+    const group = all.find((candidate) => candidate.seats.some((seat) => seat.id === remembered));
+    const seat = group?.seats.find((candidate) => candidate.id === remembered);
     if (!seat) return;
     if (!getSelectedTarget(agentId)) setSelectedTarget(agentId, seat);
     const rowIndex = flattenPickerRows(
@@ -181,7 +181,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
       if (settings.status === "ready") {
         void writeSettings({
           revision: settings.revision,
-          values: withLastPicked(settings.values, workspaceId, seat.agentId),
+          values: withLastPicked(settings.values, workspaceId, seat.id),
         }).catch(() => {
           // A conflicted write is retried the next time the picker opens.
         });
@@ -240,7 +240,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
     }
     if (row.kind === "seat") {
       return (
-        <Pressable key={`seat:${row.seat.agentId}`} style={rowStyle(index)} onPress={() => choose(row.seat)}>
+        <Pressable key={`seat:${row.seat.id}`} style={rowStyle(index)} onPress={() => choose(row.seat)}>
           <Text style={{ color: theme.colors.foreground, paddingLeft: 16 }}>
             ↳ {row.seat.name} · {row.seat.status}
           </Text>

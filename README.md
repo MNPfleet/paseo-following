@@ -120,6 +120,9 @@ shared/resolve.ts       pure alias resolver (exact/prefix/substring, workspaces)
 shared/receipt.ts       receipt schema, formatter, deep-link helper
 shared/contracts.ts     defineRpc contract shared by client and server
 shared/settings.ts      plugin settings schema/helpers (picker recents, pins, footer mode/open cards, last-seen replies, speech voice)
+shared/text.ts          shared markdown, whitespace, and truncation helpers
+shared/agent-status.ts  AgentStatus union and the one status-to-label/tone mapping
+shared/agent-reference.ts one id/name/workspace shape used across client and server
 server/store.ts         JSONL routing log (latest record per id)
 server/route.ts         pure routing orchestration (testable with fake deps)
 server/entry.ts         wires paseo.agents/workspaces/timeline to server/route
@@ -128,7 +131,12 @@ client/route-target-pill.tsx  target picker pill and searchable popover
 client/picker-model.ts  pure picker filtering, dedup grouping, and row ordering
 client/target-selection.ts    per-agent selected target state
 client/route-receipt.tsx timeline renderer
-client/chat-footer-followed.tsx  read-only followed-agent cards in agent chats
+client/chat-footer-followed.tsx  footer shell, inline follow picker, and settings writes
+client/followed-agent-card.tsx  read-only agent card with summary and read-aloud
+client/followed-agent-chip.tsx  compact avatar chip with unread lighting
+client/status-avatar.tsx  status dot/avatar shared by card and chip
+client/use-timeline-tail.ts  tail refetch plus timeline subscription lifecycle
+client/speech-settings.tsx  read-aloud voice settings screen
 client/footer-model.ts  pure followed-set, status, tail, and refetch decisions
 client/reply-summary.ts  pure deterministic reply headline/bullet summarizer
 client/read-aloud.ts    pure read-aloud button state machine

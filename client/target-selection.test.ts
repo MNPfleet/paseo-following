@@ -9,7 +9,7 @@ import {
 } from "./target-selection";
 
 const ellis: SelectedTarget = {
-  agentId: "a2",
+  id: "a2",
   name: "Ellis",
   status: "idle",
   workspaceId: "w2",
@@ -22,7 +22,7 @@ test("picker selection is per agent, readable, and clearable", () => {
   assert.deepEqual(getSelectedTarget("me"), ellis);
   assert.equal(getSelectedTarget("other"), null);
 
-  setSelectedTarget("other", { ...ellis, agentId: "a3", name: "Other" });
+  setSelectedTarget("other", { ...ellis, id: "a3", name: "Other" });
   clearSelectedTarget("me");
   assert.equal(getSelectedTarget("me"), null);
   assert.equal(getSelectedTarget("other")?.name, "Other");

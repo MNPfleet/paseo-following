@@ -16,6 +16,7 @@ import {
   type AliasAgent,
   type AliasResolution,
 } from "../shared/resolve";
+import type { AgentReference } from "../shared/agent-reference";
 import type { RoutingRecord } from "./store";
 
 export interface RouteDeps {
@@ -39,12 +40,7 @@ export interface RouteInput {
   selectedTargetId?: string | null;
 }
 
-interface TargetRef {
-  agentId: string;
-  name: string;
-  workspaceId: string | null;
-  workspaceName: string | null;
-}
+type TargetRef = AgentReference;
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
@@ -104,7 +100,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
       workspaceId: input.workspaceId,
       hostId,
       alias,
-      targetAgentId: target?.agentId ?? null,
+      targetAgentId: target?.id ?? null,
       targetName: target?.name ?? null,
       targetWorkspaceId: target?.workspaceId ?? null,
       targetWorkspaceName: target?.workspaceName ?? null,
@@ -151,7 +147,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
       recordId,
       alias,
       state: options.state,
-      targetAgentId: options.target?.agentId ?? null,
+      targetAgentId: options.target?.id ?? null,
       targetName: options.target?.name ?? null,
       targetWorkspaceName,
       hostId,
@@ -177,7 +173,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
       status: options.state === "failed" ? "failed" : "routed",
       state: options.state,
       recordId,
-      targetAgentId: options.target?.agentId ?? null,
+      targetAgentId: options.target?.id ?? null,
       targetName: options.target?.name ?? null,
       error,
       receiptAppended,
@@ -247,7 +243,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
     if (isUnreachable(selected)) {
       return finish({
         state: "failed",
-        target: { agentId: selected.id, name, workspaceId: selected.workspaceId ?? null, workspaceName: selected.workspaceName ?? null },
+        target: { id: selected.id, name, workspaceId: selected.workspaceId ?? null, workspaceName: selected.workspaceName ?? null },
         error: `Agent "${name}" is unreachable right now.`,
         recordStored: false,
       });
@@ -265,7 +261,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
   }
 
   const target: TargetRef = {
-    agentId: resolution.agent.id,
+    id: resolution.agent.id,
     name: resolution.name || agentDisplayName(resolution.agent),
     workspaceId: resolution.agent.workspaceId ?? null,
     workspaceName: resolution.agent.workspaceName ?? null,
@@ -284,7 +280,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
   }
 
   try {
-    await deps.send(target.agentId, message);
+    await deps.send(target.id, message);
   } catch (sendError) {
     return finish({
       state: "failed",

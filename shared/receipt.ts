@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { collapseWhitespace, truncateWithEllipsis } from "./text";
+import { agentStatusView } from "./agent-status";
 
 export const RECEIPT_KIND = "to-route-receipt";
 export const RECEIPT_VERSION = 1;
@@ -84,25 +85,20 @@ export function deriveReceiptState(
   live?: LiveTargetState | null,
 ): ReceiptStateView {
   if (data.state === "failed") return { code: "failed", label: "Failed" };
-  switch (live?.status) {
-    case "running":
-      return { code: "working", label: "Working" };
-    case "initializing":
-      return { code: "starting", label: "Starting" };
-    case "error":
-      return { code: "error", label: "Error" };
-    case "closed":
-      return { code: "unreachable", label: "Unreachable" };
-    case "idle": {
-      const activity = live.lastActivityAt ? Date.parse(live.lastActivityAt) : 0;
-      const receiptAt = Date.parse(data.createdAt);
-      return activity > receiptAt
-        ? { code: "idle", label: "Idle" }
-        : { code: "queued", label: "Queued" };
-    }
-    default:
-      return { code: "queued", label: "Queued" };
+  if (!live) return { code: "queued", label: "Queued" };
+  const view = agentStatusView(live.status);
+  if (view.unreachable) return { code: "unreachable", label: view.label };
+  if (live.status === "error") return { code: "error", label: view.label };
+  if (live.status === "initializing") return { code: "starting", label: view.label };
+  if (live.status === "running") return { code: "working", label: "Working" };
+  if (live.status === "idle") {
+    const activity = live.lastActivityAt ? Date.parse(live.lastActivityAt) : 0;
+    const receiptAt = Date.parse(data.createdAt);
+    return activity > receiptAt
+      ? { code: "idle", label: view.label }
+      : { code: "queued", label: "Queued" };
   }
+  return { code: "queued", label: "Queued" };
 }
 
 function stateDetail(state: ReceiptStateCode): string {

@@ -1,3 +1,4 @@
+import { agentStatusView, type AgentStatusTone } from "../shared/agent-status";
 import type { AliasAgent } from "../shared/resolve";
 import { buildParticipantOptions } from "./picker-model";
 
@@ -51,7 +52,7 @@ export function footerPickerOptions(
   return buildParticipantOptions(agents, query, followedIds, limit);
 }
 
-export type CardStatusTone = "active" | "success" | "warning" | "danger" | "muted";
+export type CardStatusTone = AgentStatusTone;
 
 export interface CardStatus {
   label: string;
@@ -63,21 +64,8 @@ export function mapAgentStatus(
   agent: { status?: string; requiresAttention?: boolean } | null | undefined,
 ): CardStatus {
   if (!agent) return { label: "Unknown", tone: "muted" };
-  if (agent.requiresAttention) return { label: "Needs attention", tone: "danger" };
-  switch (agent.status) {
-    case "running":
-      return { label: "Running", tone: "active" };
-    case "idle":
-      return { label: "Idle", tone: "success" };
-    case "initializing":
-      return { label: "Starting", tone: "muted" };
-    case "error":
-      return { label: "Error", tone: "danger" };
-    case "closed":
-      return { label: "Unreachable", tone: "danger" };
-    default:
-      return { label: "Idle", tone: "muted" };
-  }
+  const view = agentStatusView(agent.status ?? "", agent.requiresAttention === true);
+  return { label: view.label, tone: view.tone };
 }
 
 export interface ChatTimelineItemLike {

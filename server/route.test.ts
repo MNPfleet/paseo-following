@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { formatReceipt, MAX_MESSAGE_CHARS, type ReceiptData } from "../shared/receipt";
+import type { AliasAgent } from "../shared/resolve";
 import { handleRoute, type RouteDeps } from "./route";
 import {
   appendRoutingRecord,
@@ -17,7 +18,7 @@ function makeDeps(overrides: Partial<RouteDeps> = {}) {
   const receipts: Array<{ agentId: string; id: string; data: ReceiptData }> = [];
   const records: RoutingRecord[] = [];
   const events: string[] = [];
-  const agents = [
+  const agents: AliasAgent[] = [
     {
       id: "a1",
       title: "Reviewer",

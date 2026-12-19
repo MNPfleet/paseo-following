@@ -1,3 +1,5 @@
+import { agentReference, type AgentReference } from "../shared/agent-reference";
+import { isClosedStatus } from "../shared/agent-status";
 import {
   agentDisplayName,
   agentWorkspaceLabel,
@@ -5,12 +7,8 @@ import {
   type AliasAgent,
 } from "../shared/resolve";
 
-export interface PickerAgentSeat {
-  agentId: string;
-  name: string;
+export interface PickerAgentSeat extends AgentReference {
   status: string;
-  workspaceId: string | null;
-  workspaceName: string | null;
   lastUserMessageAt: string | null;
 }
 
@@ -57,11 +55,13 @@ function timestamp(value: string | null | undefined): number {
 
 export function toPickerSeat(agent: AliasAgent): PickerAgentSeat {
   return {
-    agentId: agent.id,
-    name: agentDisplayName(agent),
+    ...agentReference({
+      id: agent.id,
+      name: agentDisplayName(agent),
+      workspaceId: agent.workspaceId,
+      workspaceName: agentWorkspaceLabel(agent),
+    }),
     status: agent.status,
-    workspaceId: agent.workspaceId ?? null,
-    workspaceName: agentWorkspaceLabel(agent),
     lastUserMessageAt: agent.lastUserMessageAt ?? null,
   };
 }
@@ -74,7 +74,7 @@ export function filterPickerAgents(
   return agents.filter((agent) => {
     if (options.currentAgentId && agent.id === options.currentAgentId) return false;
     if (agent.archivedAt) return false;
-    if (agent.status === "closed") return false;
+    if (isClosedStatus(agent.status)) return false;
     if (!options.includeAllWorkspaces && agent.workspaceId !== options.currentWorkspaceId) return false;
     return true;
   });
@@ -85,7 +85,7 @@ export function groupPickerAgents(agents: readonly AliasAgent[]): PickerTargetGr
   const byName = new Map<string, PickerTargetGroup>();
   for (const agent of agents) {
     const seat = toPickerSeat(agent);
-    const key = normalizeAlias(seat.name) || seat.agentId;
+    const key = normalizeAlias(seat.name) || seat.id;
     const existing = byName.get(key);
     if (existing) {
       existing.seats.push(seat);
@@ -107,7 +107,7 @@ export function groupPickerAgents(agents: readonly AliasAgent[]): PickerTargetGr
     group.seats.sort(
       (a, b) =>
         timestamp(b.lastUserMessageAt) - timestamp(a.lastUserMessageAt) ||
-        a.agentId.localeCompare(b.agentId),
+        a.id.localeCompare(b.id),
     );
     group.primary = group.seats[0];
     group.count = group.seats.length;
@@ -236,8 +236,8 @@ export function replyTargetFor(
 ): PickerAgentSeat | null {
   const parentId = currentAgent?.parentAgentId;
   if (!parentId || !parentSeat) return null;
-  if (parentSeat.agentId !== parentId) return null;
-  if (parentSeat.status === "closed") return null;
+  if (parentSeat.id !== parentId) return null;
+  if (isClosedStatus(parentSeat.status)) return null;
   return parentSeat;
 }
 
@@ -253,6 +253,6 @@ export function buildParticipantOptions(
     { currentWorkspaceId: "", includeAllWorkspaces: true },
     query,
   )
-    .filter((group) => !existingIds.includes(group.primary.agentId))
+    .filter((group) => !existingIds.includes(group.primary.id))
     .slice(0, limit);
 }
