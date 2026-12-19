@@ -15,12 +15,14 @@ export function FollowedAgentChip({
   lastSeen,
   theme,
   onPress,
+  onLongPress,
   onSeen,
 }: {
   agent: AliasAgent;
   lastSeen: string | null;
   theme: PluginChatFooterItemProps["theme"];
   onPress(): void;
+  onLongPress(): void;
   onSeen(timestamp: string): void;
 }) {
   const live = useAgent(agent.id, (snapshot) => ({
@@ -42,6 +44,8 @@ export function FollowedAgentChip({
         if (latest && unread) onSeen(latest);
         onPress();
       }}
+      onLongPress={onLongPress}
+      delayLongPress={450}
       style={{ alignItems: "center" }}
     >
       <StatusAvatar

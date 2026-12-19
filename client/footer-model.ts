@@ -135,19 +135,19 @@ export interface FooterToggleState {
   expandedAgentIds: string[];
 }
 
-/** A chip opens its card, closes it, or evicts the oldest card when a third opens. */
+/** A normal tap is single-card: it replaces whatever was open. */
 export function pressChip(state: FooterToggleState, agentId: string): FooterToggleState {
   if (state.mode !== "compact") return state;
-  if (state.expandedAgentIds.includes(agentId)) {
-    return {
-      ...state,
-      expandedAgentIds: state.expandedAgentIds.filter((id) => id !== agentId),
-    };
-  }
-  return {
-    ...state,
-    expandedAgentIds: [...state.expandedAgentIds, agentId].slice(-MAX_INLINE_CARDS),
-  };
+  if (state.expandedAgentIds.includes(agentId)) return state;
+  return { ...state, expandedAgentIds: [agentId] };
+}
+
+/** A long-press adds a second card, but never evicts or exceeds the cap. */
+export function longPressChip(state: FooterToggleState, agentId: string): FooterToggleState {
+  if (state.mode !== "compact") return state;
+  if (state.expandedAgentIds.includes(agentId)) return state;
+  if (state.expandedAgentIds.length >= MAX_INLINE_CARDS) return state;
+  return { ...state, expandedAgentIds: [...state.expandedAgentIds, agentId] };
 }
 
 /** The footer chevron switches the whole list and clears every inline card. */

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AliasAgent } from "../shared/resolve";
+import { openAgentIdsFor, PickerSettingsSchema, withOpenAgentIds } from "../shared/settings";
 import { agent } from "../test/agents";
 import {
   buildFooterChips,
@@ -8,6 +9,7 @@ import {
   footerPickerOptions,
   hasUnreadReply,
   latestAgentReplyTimestamp,
+  longPressChip,
   mapAgentStatus,
   pressChip,
   pressFooterToggle,
@@ -154,16 +156,28 @@ test("attention and unseen replies stay independent signals", () => {
   );
 });
 
-test("two inline cards stay open and a third closes the oldest", () => {
+test("a tap is single-card, a long-press adds up to two, and a third is ignored", () => {
   let state: FooterToggleState = { mode: "compact", expandedAgentIds: [] };
+
   state = pressChip(state, "a1");
   assert.deepEqual(state.expandedAgentIds, ["a1"]);
   state = pressChip(state, "a2");
-  assert.deepEqual(state.expandedAgentIds, ["a1", "a2"]);
-  state = pressChip(state, "a3");
-  assert.deepEqual(state.expandedAgentIds, ["a2", "a3"]);
-  state = pressChip(state, "a3");
   assert.deepEqual(state.expandedAgentIds, ["a2"]);
+
+  state = longPressChip(state, "a1");
+  assert.deepEqual(state.expandedAgentIds, ["a2", "a1"]);
+  state = longPressChip(state, "a3");
+  assert.deepEqual(state.expandedAgentIds, ["a2", "a1"]);
+
+  state = closeExpandedCard(state, "a2");
+  assert.deepEqual(state.expandedAgentIds, ["a1"]);
+
+  const values = withOpenAgentIds(PickerSettingsSchema.parse({}), "w1", state.expandedAgentIds);
+  assert.deepEqual(openAgentIdsFor(values, "w1"), ["a1"]);
+
+  let empty: FooterToggleState = { mode: "compact", expandedAgentIds: [] };
+  empty = longPressChip(empty, "a9");
+  assert.deepEqual(empty.expandedAgentIds, ["a9"]);
 });
 
 test("footer toggle and inline cards never fight each other", () => {
@@ -190,7 +204,7 @@ test("every open agent's chip hides and returns when its card closes", () => {
   ]);
 
   state = pressChip(state, "a1");
-  state = pressChip(state, "a2");
+  state = longPressChip(state, "a2");
   assert.deepEqual(visibleFooterChips(chips, state.expandedAgentIds).map((c) => c.agentId), [
     "a3",
   ]);

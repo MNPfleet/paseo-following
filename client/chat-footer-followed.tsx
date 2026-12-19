@@ -19,6 +19,7 @@ import {
   buildFooterChips,
   closeExpandedCard,
   footerPickerOptions,
+  longPressChip,
   pressChip,
   pressFooterToggle,
   resolveFollowedAgents,
@@ -197,6 +198,13 @@ export function FollowedAgentsFooter({
                   theme={theme}
                   onPress={() => {
                     const next = pressChip(
+                      { mode: compact ? "compact" : "full", expandedAgentIds },
+                      entry.agentId,
+                    );
+                    updateExpanded(next.expandedAgentIds);
+                  }}
+                  onLongPress={() => {
+                    const next = longPressChip(
                       { mode: compact ? "compact" : "full", expandedAgentIds },
                       entry.agentId,
                     );
