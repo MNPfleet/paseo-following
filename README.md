@@ -83,8 +83,12 @@ Interactive agent chats get one compact, read-only footer item:
   `subscription_restored`, `replacement`, and `rewind` trigger a refetch; ordinary
   timeline events append locally. Subscriptions are released on unmount or agent
   change. There is no polling and no server hook.
-- **Add agent** at the bottom opens the same searchable picker model and pins
-  the chosen agent; every card also has Unpin.
+- **Compact by default:** a single horizontal row of initial chips with
+  status-colored dots and an attention badge, capped at six plus a `+N` chip.
+  Tapping a chip opens that agent's card; the chevron expands the whole footer,
+  and that choice is remembered per workspace in plugin settings.
+- **Add agent** (a `+` chip in compact mode) opens the same searchable picker
+  model and pins the chosen agent; every card also has Unpin.
 - **Strictly read-only:** the cards never send to or append into any agent's
   timeline. Pin/unpin only changes plugin settings.
 

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  footerCompactFor,
   isPinned,
   lastPickedFor,
   PickerSettingsSchema,
+  withFooterCompact,
   withLastPicked,
   withPinned,
 } from "./settings";
@@ -33,4 +35,17 @@ test("pinned agents persist without disturbing picker recents", () => {
   assert.deepEqual(again.pinnedAgentIds, ["a2"]);
   const unpinned = withPinned(again, "a2", false);
   assert.equal(isPinned(unpinned, "a2"), false);
+});
+
+test("footer compact state persists per workspace and defaults to compact", () => {
+  const empty = PickerSettingsSchema.parse({});
+  assert.equal(footerCompactFor(empty, "w1"), true);
+
+  const expanded = withFooterCompact(empty, "w1", false);
+  assert.equal(footerCompactFor(expanded, "w1"), false);
+  assert.equal(footerCompactFor(expanded, "w2"), true);
+
+  const collapsedAgain = withFooterCompact(expanded, "w1", true);
+  assert.equal(footerCompactFor(collapsedAgain, "w1"), true);
+  assert.deepEqual(collapsedAgain.footerCompactByWorkspace, { w1: true });
 });

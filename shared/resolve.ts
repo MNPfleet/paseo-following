@@ -8,6 +8,7 @@ export interface AliasAgent {
   workspaceId?: string | null;
   workspaceName?: string | null;
   lastUserMessageAt?: string | null;
+  requiresAttention?: boolean;
   /** Resolved from the `paseo.parent-agent-id` label. */
   parentAgentId?: string | null;
 }
@@ -50,6 +51,7 @@ export function toAliasAgents(
       providerUnavailable?: boolean;
       workspaceId?: string | null;
       lastUserMessageAt?: string | null;
+      requiresAttention?: boolean;
     };
   }>,
   workspaceNames: ReadonlyMap<string, string> = new Map(),
@@ -64,6 +66,7 @@ export function toAliasAgents(
     workspaceId: agent.workspaceId ?? null,
     workspaceName: agent.workspaceId ? (workspaceNames.get(agent.workspaceId) ?? null) : null,
     lastUserMessageAt: agent.lastUserMessageAt ?? null,
+    requiresAttention: agent.requiresAttention === true,
     parentAgentId: agent.labels?.["paseo.parent-agent-id"] ?? null,
   }));
 }

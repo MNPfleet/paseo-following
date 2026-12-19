@@ -137,6 +137,43 @@ function allMessages(
   );
 }
 
+export interface FooterChip {
+  agentId: string;
+  name: string;
+  initial: string;
+  statusLabel: string;
+  tone: CardStatusTone;
+  attention: boolean;
+}
+
+export interface FooterChipSet {
+  chips: FooterChip[];
+  overflow: number;
+}
+
+/** One chip per followed agent, in followed order, capped with an overflow count. */
+export function buildFooterChips(
+  followed: readonly AliasAgent[],
+  cap = 6,
+): FooterChipSet {
+  const chips = followed.map((agent) => {
+    const status = mapAgentStatus(agent);
+    const name = agent.title?.trim() || agent.id;
+    return {
+      agentId: agent.id,
+      name,
+      initial: (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase(),
+      statusLabel: status.label,
+      tone: status.tone,
+      attention: status.label === "Needs attention",
+    };
+  });
+  return {
+    chips: chips.slice(0, cap),
+    overflow: Math.max(0, chips.length - cap),
+  };
+}
+
 /** The last messages of one agent's timeline, oldest first. */
 export function tailMessages(
   entries: readonly ChatTimelineEntry[],

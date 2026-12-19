@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AliasAgent } from "../shared/resolve";
 import {
+  buildFooterChips,
   footerPickerOptions,
   mapAgentStatus,
   resolveFollowedAgents,
@@ -100,4 +101,26 @@ test("reconnect and replacement events refetch; ordinary timeline events append"
     item: { type: "assistant_message", text: "live" },
   });
   assert.equal(timelineEntryFromEvent({ event: { type: "replacement" } }, "now"), null);
+});
+
+test("compact chips keep followed order, cap with overflow, and carry status", () => {
+  const followed = [
+    agent("a1", { title: "Ellis", status: "running" }),
+    agent("a2", { title: "Builder", status: "idle", requiresAttention: true }),
+    ...["a3", "a4", "a5", "a6", "a7"].map((id) => agent(id)),
+  ];
+  const result = buildFooterChips(followed, 6);
+  assert.deepEqual(result.chips.map((chip) => chip.agentId), [
+    "a1",
+    "a2",
+    "a3",
+    "a4",
+    "a5",
+    "a6",
+  ]);
+  assert.equal(result.overflow, 1);
+  assert.equal(result.chips[0].initial, "E");
+  assert.equal(result.chips[0].tone, "active");
+  assert.equal(result.chips[1].attention, true);
+  assert.equal(result.chips[1].tone, "warning");
 });
