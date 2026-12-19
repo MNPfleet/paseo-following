@@ -6,7 +6,7 @@ export const PICKER_SETTINGS_ID = "to-router-picker";
 export const PickerSettingsSchema = z.object({
   /** workspaceId -> the agentId last picked from the target picker there. */
   lastPickedByWorkspace: z.record(z.string(), z.string()).default({}),
-  /** Agents the chat footer keeps following regardless of the selected room. */
+  /** Agents the chat footer keeps following regardless of the active chat. */
   pinnedAgentIds: z.array(z.string()).default([]),
 });
 export type PickerSettingsValues = z.infer<typeof PickerSettingsSchema>;

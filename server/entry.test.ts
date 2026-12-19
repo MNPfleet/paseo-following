@@ -32,9 +32,6 @@ test("entry wires the real SDK list/send/timeline calls into the route handler",
     contribute(server);
     const routeHandler = captured.get("to.route");
     assert.ok(routeHandler);
-    assert.ok(captured.has("room.list"));
-    assert.ok(captured.has("room.save"));
-    assert.ok(captured.has("room.delete"));
     assert.equal(registeredSettings[0]?.id, "to-router-picker");
 
     const listCalls: unknown[] = [];

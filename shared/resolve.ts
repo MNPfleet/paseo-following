@@ -8,6 +8,8 @@ export interface AliasAgent {
   workspaceId?: string | null;
   workspaceName?: string | null;
   lastUserMessageAt?: string | null;
+  /** Resolved from the `paseo.parent-agent-id` label. */
+  parentAgentId?: string | null;
 }
 
 export interface AliasCandidate {
@@ -62,6 +64,7 @@ export function toAliasAgents(
     workspaceId: agent.workspaceId ?? null,
     workspaceName: agent.workspaceId ? (workspaceNames.get(agent.workspaceId) ?? null) : null,
     lastUserMessageAt: agent.lastUserMessageAt ?? null,
+    parentAgentId: agent.labels?.["paseo.parent-agent-id"] ?? null,
   }));
 }
 

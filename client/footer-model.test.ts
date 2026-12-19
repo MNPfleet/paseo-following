@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AliasAgent } from "../shared/resolve";
 import {
+  footerPickerOptions,
   mapAgentStatus,
   resolveFollowedAgents,
   tailMessages,
@@ -9,26 +10,57 @@ import {
   timelineEventAction,
 } from "./footer-model";
 
-function agent(id: string): AliasAgent {
-  return { id, title: id, labels: {}, status: "idle", archivedAt: null };
+function agent(
+  id: string,
+  overrides: Partial<AliasAgent> = {},
+): AliasAgent {
+  return { id, title: id, labels: {}, status: "idle", archivedAt: null, ...overrides };
 }
 
-test("followed agents are explicit, deduplicated, and capped with an overflow summary", () => {
-  const agents = ["a1", "a2", "a3", "a4", "a5", "a6", "a7"].map(agent);
+test("followed agents are pins plus children, deduplicated and capped", () => {
+  const agents = [
+    agent("a1", { parentAgentId: "me", lastUserMessageAt: "2026-01-01T00:00:00Z" }),
+    agent("a2", { parentAgentId: "me", lastUserMessageAt: "2026-01-02T00:00:00Z" }),
+    agent("a3", { parentAgentId: "someone-else" }),
+    agent("a4"),
+    agent("a5"),
+    agent("a6"),
+    agent("a7"),
+  ];
   const result = resolveFollowedAgents({
-    roomParticipantIds: ["a1", "a2", "a3"],
-    pinnedAgentIds: ["a2", "a4", "a5", "a6", "a7"],
+    currentAgentId: "me",
+    pinnedAgentIds: ["a4", "a2", "a5", "a6"],
     agents,
   });
-  assert.deepEqual(result.followed.map((entry) => entry.id), ["a1", "a2", "a3", "a4", "a5"]);
-  assert.equal(result.overflow, 2);
+  assert.deepEqual(result.followed.map((entry) => entry.id), ["a4", "a2", "a5", "a6", "a1"]);
+  assert.equal(result.overflow, 0);
 
-  const small = resolveFollowedAgents({
-    roomParticipantIds: [],
-    pinnedAgentIds: ["missing"],
+  const capped = resolveFollowedAgents({
+    currentAgentId: "me",
+    pinnedAgentIds: ["a4", "a5", "a6", "a7"],
     agents,
   });
-  assert.deepEqual(small, { followed: [], overflow: 0 });
+  assert.deepEqual(capped.followed.map((entry) => entry.id), ["a4", "a5", "a6", "a7", "a2"]);
+  assert.equal(capped.overflow, 1);
+
+  const missing = resolveFollowedAgents({ currentAgentId: "me", pinnedAgentIds: ["missing"], agents });
+  assert.deepEqual(missing.followed.map((entry) => entry.id), ["a2", "a1"]);
+});
+
+test("the footer picker reuses the picker model and hides followed agents", () => {
+  const agents = [
+    agent("a1", { title: "Ellis", workspaceId: "w1", workspaceName: "Alpha" }),
+    agent("a2", { title: "Ellis Helper", workspaceId: "w2", workspaceName: "Beta" }),
+    agent("a3", { title: "Builder", workspaceId: "w1", workspaceName: "Alpha" }),
+  ];
+  assert.deepEqual(
+    footerPickerOptions(agents, "", ["a1"]).map((group) => group.primary.agentId),
+    ["a3", "a2"],
+  );
+  assert.deepEqual(
+    footerPickerOptions(agents, "ellis", []).map((group) => group.primary.agentId),
+    ["a1", "a2"],
+  );
 });
 
 test("live agent status maps to running, finished, or needs attention", () => {

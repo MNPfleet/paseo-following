@@ -7,11 +7,10 @@ import {
   useSettings,
 } from "@getpaseo/plugin/client";
 import { settingsRpc } from "@getpaseo/plugin";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { TextInput } from "@getpaseo/plugin/client/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { roomListRpc } from "../shared/contracts";
 import { receiptDeepLink } from "../shared/receipt";
-import type { Room, RoomTimelineEntryLike } from "../shared/room";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import {
   PICKER_SETTINGS_ID,
@@ -19,19 +18,16 @@ import {
   withPinned,
 } from "../shared/settings";
 import {
+  footerPickerOptions,
   mapAgentStatus,
   resolveFollowedAgents,
   tailMessages,
   timelineEntryFromEvent,
   timelineEventAction,
   type CardStatusTone,
+  type ChatTimelineEntry,
 } from "./footer-model";
 import { formatRelativeTime } from "./picker-model";
-import { getSelectedRoomId, subscribeSelectedRoomId } from "./room-selection";
-
-function useSelectedRoomId(): string | null {
-  return useSyncExternalStore(subscribeSelectedRoomId, getSelectedRoomId, getSelectedRoomId);
-}
 
 function toneColor(
   tone: CardStatusTone,
@@ -70,7 +66,7 @@ function FollowedAgentCard({
     requiresAttention: snapshot.requiresAttention,
     lastActivityAt: snapshot.lastActivityAt,
   }));
-  const [entries, setEntries] = useState<RoomTimelineEntryLike[]>([]);
+  const [entries, setEntries] = useState<ChatTimelineEntry[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const limit = useRef(6);
@@ -83,7 +79,7 @@ function FollowedAgentCard({
           direction: "tail",
           limit: nextLimit,
         });
-        setEntries(payload.entries as unknown as RoomTimelineEntryLike[]);
+        setEntries(payload.entries as unknown as ChatTimelineEntry[]);
         setError(null);
       } catch (readError) {
         setError(readError instanceof Error ? readError.message : "Could not read the timeline.");
@@ -112,14 +108,12 @@ function FollowedAgentCard({
   }, [paseo, agent.id, loadTail]);
 
   useEffect(() => {
-    if (expanded) void loadTail(40);
-    else void loadTail(6);
+    void loadTail(expanded ? 40 : 6);
   }, [expanded, loadTail]);
 
   const status = mapAgentStatus(live ?? agent);
   const messages = tailMessages(entries, expanded ? 20 : 2, agent.title ?? agent.id);
-  const lastTimestamp =
-    entries[entries.length - 1]?.timestamp ?? live?.lastActivityAt ?? null;
+  const lastTimestamp = entries[entries.length - 1]?.timestamp ?? live?.lastActivityAt ?? null;
 
   return (
     <View
@@ -134,7 +128,10 @@ function FollowedAgentCard({
     >
       <Pressable onPress={() => setExpanded((current) => !current)}>
         <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-          <Text style={{ color: theme.colors.foreground, fontWeight: "600", flex: 1 }} numberOfLines={1}>
+          <Text
+            style={{ color: theme.colors.foreground, fontWeight: "600", flex: 1 }}
+            numberOfLines={1}
+          >
             {agent.title?.trim() || agent.id}
           </Text>
           <Text style={{ color: toneColor(status.tone, theme.colors), fontSize: 11 }}>
@@ -150,7 +147,11 @@ function FollowedAgentCard({
         <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{error}</Text>
       ) : (
         messages.map((message) => (
-          <Text key={message.id} style={{ color: theme.colors.foreground, fontSize: 12 }} numberOfLines={expanded ? undefined : 2}>
+          <Text
+            key={message.id}
+            style={{ color: theme.colors.foreground, fontSize: 12 }}
+            numberOfLines={expanded ? undefined : 2}
+          >
             <Text style={{ color: theme.colors.foregroundMuted }}>{message.speaker}: </Text>
             {message.text}
           </Text>
@@ -181,16 +182,9 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
   const currentAgent = useAgent(agentId, (snapshot) => ({ background: snapshot.background }));
   const settings = useSettings(pickerSettings);
   const writeSettings = useRpc(settingsRpc(PICKER_SETTINGS_ID).write);
-  const listRooms = useRpc(roomListRpc);
-  const selectedRoomId = useSelectedRoomId();
-  const [rooms, setRooms] = useState<Room[]>([]);
   const [agents, setAgents] = useState<AliasAgent[]>([]);
-
-  useEffect(() => {
-    void listRooms({})
-      .then((result) => setRooms(result.rooms))
-      .catch(() => setRooms([]));
-  }, [listRooms]);
+  const [adding, setAdding] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState("");
 
   useEffect(() => {
     void Promise.all([
@@ -205,15 +199,19 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
   }, [paseo]);
 
   const pinnedAgentIds = settings.status === "ready" ? settings.values.pinnedAgentIds : [];
-  const room = rooms.find((candidate) => candidate.id === selectedRoomId) ?? rooms[0] ?? null;
   const resolution = useMemo(
     () =>
       resolveFollowedAgents({
-        roomParticipantIds: room?.participants ?? [],
+        currentAgentId: agentId,
         pinnedAgentIds,
         agents,
       }),
-    [room?.participants, pinnedAgentIds, agents],
+    [agentId, pinnedAgentIds, agents],
+  );
+  const followedIds = resolution.followed.map((agent) => agent.id);
+  const pickerOptions = useMemo(
+    () => footerPickerOptions(agents, pickerQuery, followedIds),
+    [agents, pickerQuery, followedIds],
   );
 
   const togglePin = useCallback(
@@ -228,7 +226,6 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
   );
 
   if (currentAgent?.background) return null;
-  if (resolution.followed.length === 0) return null;
 
   return (
     <View style={{ gap: 6, paddingVertical: 6 }}>
@@ -250,6 +247,52 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
           +{resolution.overflow} more followed agent{resolution.overflow === 1 ? "" : "s"}
         </Text>
       ) : null}
+
+      {adding ? (
+        <View style={{ gap: 4 }}>
+          <TextInput
+            value={pickerQuery}
+            onChangeText={setPickerQuery}
+            placeholder="Search agents to pin"
+            placeholderTextColor={theme.colors.foregroundMuted}
+            autoFocus
+            style={{
+              color: theme.colors.foreground,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              borderRadius: 8,
+              paddingHorizontal: 8,
+              paddingVertical: 6,
+            }}
+          />
+          {pickerOptions.map((group) => (
+            <Pressable
+              key={group.key}
+              onPress={() => {
+                togglePin(group.primary.agentId, true);
+                setPickerQuery("");
+                setAdding(false);
+              }}
+              style={{ paddingVertical: 4 }}
+            >
+              <Text style={{ color: theme.colors.foreground, fontSize: 12 }}>
+                {group.name}
+                {group.count > 1 ? ` ×${group.count}` : ""} · {group.primary.status} ·{" "}
+                {group.primary.workspaceName ?? "unknown workspace"}
+              </Text>
+            </Pressable>
+          ))}
+          {pickerOptions.length === 0 ? (
+            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+              No matching agents.
+            </Text>
+          ) : null}
+        </View>
+      ) : (
+        <Pressable onPress={() => setAdding(true)}>
+          <Text style={{ color: theme.colors.accent, fontSize: 12 }}>Add agent</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

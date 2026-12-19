@@ -1,5 +1,5 @@
-import { mergeRoomMessages, type RoomMessage, type RoomTimelineEntryLike } from "../shared/room";
 import type { AliasAgent } from "../shared/resolve";
+import { buildParticipantOptions } from "./picker-model";
 
 export const FOLLOWED_AGENT_CAP = 5;
 
@@ -8,18 +8,28 @@ export interface FollowedResolution {
   overflow: number;
 }
 
-/** Explicit follow list: selected-room participants first, then pinned agents. */
+/** Explicit follow list: pinned agents first, then the current agent's children. */
 export function resolveFollowedAgents(input: {
-  roomParticipantIds: readonly string[];
+  currentAgentId: string;
   pinnedAgentIds: readonly string[];
   agents: readonly AliasAgent[];
   cap?: number;
 }): FollowedResolution {
   const cap = input.cap ?? FOLLOWED_AGENT_CAP;
   const byId = new Map(input.agents.map((agent) => [agent.id, agent]));
+  const children = input.agents
+    .filter((agent) => agent.parentAgentId === input.currentAgentId)
+    .sort(
+      (a, b) =>
+        Date.parse(b.lastUserMessageAt ?? "") - Date.parse(a.lastUserMessageAt ?? "") ||
+        a.id.localeCompare(b.id),
+    );
   const seen = new Set<string>();
   const resolved: AliasAgent[] = [];
-  for (const id of [...input.roomParticipantIds, ...input.pinnedAgentIds]) {
+  for (const id of [
+    ...input.pinnedAgentIds,
+    ...children.map((agent) => agent.id),
+  ]) {
     if (seen.has(id)) continue;
     seen.add(id);
     const agent = byId.get(id);
@@ -29,6 +39,16 @@ export function resolveFollowedAgents(input: {
     followed: resolved.slice(0, cap),
     overflow: Math.max(0, resolved.length - cap),
   };
+}
+
+/** The footer's inline picker excludes everything already followed. */
+export function footerPickerOptions(
+  agents: readonly AliasAgent[],
+  query: string,
+  followedIds: readonly string[],
+  limit = 8,
+) {
+  return buildParticipantOptions(agents, query, followedIds, limit);
 }
 
 export type CardStatusTone = "active" | "success" | "warning" | "danger" | "muted";
@@ -60,14 +80,62 @@ export function mapAgentStatus(
   }
 }
 
+export interface ChatTimelineItemLike {
+  type?: string;
+  text?: string;
+  message?: string;
+}
+
+export interface ChatTimelineEntry {
+  timestamp?: string;
+  seqStart?: number;
+  item?: ChatTimelineItemLike;
+}
+
+export interface ChatMessage {
+  id: string;
+  speaker: string;
+  text: string;
+  timestamp: string;
+}
+
 /** The last messages of one agent's timeline, oldest first. */
 export function tailMessages(
-  entries: readonly RoomTimelineEntryLike[],
+  entries: readonly ChatTimelineEntry[],
   limit = 2,
   agentName = "Agent",
-): RoomMessage[] {
+): ChatMessage[] {
   if (limit <= 0) return [];
-  return mergeRoomMessages([{ agentId: "card", agentName, entries }]).slice(-limit);
+  const messages: ChatMessage[] = [];
+  entries.forEach((entry, index) => {
+    const item = entry.item;
+    if (!item?.type) return;
+    const speaker =
+      item.type === "assistant_message"
+        ? agentName
+        : item.type === "user_message"
+          ? "Captain"
+          : item.type === "error" || item.type === "notification"
+            ? agentName
+            : null;
+    if (!speaker) return;
+    const text = (item.text ?? item.message ?? "").trim();
+    if (!text) return;
+    const timestamp = entry.timestamp ?? "";
+    messages.push({
+      id: `${entry.seqStart ?? timestamp}:${index}:${item.type}`,
+      speaker,
+      text,
+      timestamp,
+    });
+  });
+  return messages
+    .sort(
+      (a, b) =>
+        (Date.parse(a.timestamp) || 0) - (Date.parse(b.timestamp) || 0) ||
+        a.id.localeCompare(b.id),
+    )
+    .slice(-limit);
 }
 
 export type TimelineEventAction = "refetch" | "append" | "ignore";
@@ -90,9 +158,9 @@ export function timelineEventAction(
 export function timelineEntryFromEvent(
   event: { event?: { type?: string; item?: unknown } } | null | undefined,
   now: string,
-): RoomTimelineEntryLike | null {
+): ChatTimelineEntry | null {
   if (timelineEventAction(event) !== "append") return null;
   const item = event?.event?.item;
   if (!item || typeof item !== "object") return null;
-  return { timestamp: now, item: item as RoomTimelineEntryLike["item"] };
+  return { timestamp: now, item: item as ChatTimelineItemLike };
 }

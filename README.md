@@ -1,6 +1,6 @@
-# Paseo Agent Room
+# Paseo Agent Router
 
-Routing and room surfaces for Paseo agents.
+Explicit routing between Paseo agents.
 
 ## Milestone 1: `/to [<alias>] <message>`
 
@@ -63,47 +63,15 @@ An explicit one-shot slash command that hands a message to another agent:
 Out of scope for this milestone: `@agent` interception, reply mirroring,
 cross-host delivery, LLM calls.
 
-## Milestone 2: Room view
-
-Rooms are a standalone plugin screen, not a session chat. Open **Rooms** from
-the sidebar (Users icon) or run `/room`; no agent tab or agent id is required.
-
-- **Rooms** are global (not workspace-scoped) and stored in plugin storage at
-  `$PASEO_HOME/plugin-data/to-router/rooms.json` (default `~/.paseo`). Each room
-  has an id, name, participant agent ids, one default recipient (the room
-  master), and created/updated timestamps. Create, rename, delete, add/remove
-  participants, and change the master inline.
-- **Roster strip** lists participants with the master marked `★` and the current
-  composer target marked. Tap a participant to target it; the master is the
-  default when nothing else is selected.
-- **Participants** are added and removed through a searchable agent picker
-  reusing the `/to` picker model (workspace-grouped, name-deduped, filtered) —
-  there is no raw alias text box.
-- **Composer** sends only to the selected recipient (the room master by
-  default). The daemon queues the message to that one agent, writes the same
-  routing record format to the routing log, enforces the 4000-character limit,
-  and appends a best-effort receipt to the room master's timeline. Nothing is
-  broadcast and no shared transcript is sent to agents. `/to` keeps its own
-  alias, receipt, and cross-workspace behavior unchanged.
-- **Merged transcript** reads each participant's timeline through
-  `paseo.agents.ref(agentId).timeline.refetch(...)` and merges messages by
-  timestamp with speaker labels. Assistant messages are labelled with the
-  participant, user messages as `Captain`, and errors/notifications as system
-  rows.
-- **Fallback** if a participant timeline cannot be read: the screen says which
-  reads failed and shows the messages routed from this room in the current
-  session instead of pretending the transcript is complete. The timeline read
-  API is available on this Paseo version, so the fallback is an error path, not
-  the normal path.
-
-### Per-agent footer cards
+## Per-agent footer cards
 
 Interactive agent chats get one compact, read-only footer item:
 
-- **Followed agents** are resolved explicitly: participants of the selected room
-  (or the first room when none is selected) plus agents pinned in plugin
-  settings (`pinnedAgentIds`). At most five cards render; the rest collapse into
-  a summary row. There is no auto-follow of every agent.
+- **Followed agents** are resolved explicitly: agents pinned in plugin settings
+  (`pinnedAgentIds`) plus child agents of the current agent (whose
+  `paseo.parent-agent-id` label points at it), deduplicated. At most five cards
+  render; the rest collapse into a summary row. There is no auto-follow of every
+  agent.
 - **Each card** starts collapsed: agent name, live status from `useAgent`
   (`Running` / `Finished` / `Needs attention`, plus error/unreachable states), the
   last one or two timeline messages, a relative time, and Open (via the
@@ -112,26 +80,25 @@ Interactive agent chats get one compact, read-only footer item:
   `subscription_restored`, `replacement`, and `rewind` trigger a refetch; ordinary
   timeline events append locally. Subscriptions are released on unmount or agent
   change. There is no polling and no server hook.
+- **Add agent** at the bottom opens the same searchable picker model and pins
+  the chosen agent; every card also has Unpin.
 - **Strictly read-only:** the cards never send to or append into any agent's
   timeline. Pin/unpin only changes plugin settings.
 
-Out of scope: auto-summaries between agents, cross-host rooms, reply mirroring
-into native tabs, LLM calls.
+Out of scope: reply mirroring into native tabs, LLM calls.
 
 ## Layout
 
 ```
 paseo-plugin.json       plugin manifest (id: to-router)
-index.client.tsx        registers /to, the picker pill, receipt renderer, Rooms screen, and /room
-index.server.ts         registers the route and room RPC handlers
+index.client.tsx        registers /to, the picker pill, receipt renderer, and footer cards
+index.server.ts         registers the route RPC handler
 shared/parse.ts         pure /to argument parser
 shared/resolve.ts       pure alias resolver (exact/prefix/substring, workspaces)
 shared/receipt.ts       receipt schema, formatter, deep-link helper
 shared/contracts.ts     defineRpc contract shared by client and server
 shared/settings.ts      picker recents schema and helpers (plugin settings)
-shared/room.ts          room schema, room store operations, transcript merge
 server/store.ts         JSONL routing log (latest record per id)
-server/room-store.ts    JSON room persistence under plugin-data
 server/route.ts         pure routing orchestration (testable with fake deps)
 server/entry.ts         wires paseo.agents/workspaces/timeline to server/route
 client/command.ts       slash command contribution
@@ -139,8 +106,6 @@ client/route-target-pill.tsx  target picker pill and searchable popover
 client/picker-model.ts  pure picker filtering, dedup grouping, and row ordering
 client/target-selection.ts    per-agent selected target state
 client/route-receipt.tsx timeline renderer
-client/room-screen.tsx  standalone Rooms screen, roster, transcript, and composer
-client/room-selection.ts  currently selected room, shared with footer cards
 client/chat-footer-followed.tsx  read-only followed-agent cards in agent chats
 client/footer-model.ts  pure followed-set, status, tail, and refetch decisions
 ```

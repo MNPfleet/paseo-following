@@ -246,7 +246,7 @@ export function replyTargetFor(
   return parentSeat;
 }
 
-/** Searchable participant choices, excluding agents already in the room. */
+/** Searchable follow choices, excluding agents already followed. */
 export function buildParticipantOptions(
   agents: readonly AliasAgent[],
   query: string,
