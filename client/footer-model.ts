@@ -1,4 +1,8 @@
-import { agentStatusView, type AgentStatusTone } from "../shared/agent-status";
+import {
+  agentStatusView,
+  type AgentPillTone,
+  type AgentStatusTone,
+} from "../shared/agent-status";
 import type { AliasAgent } from "../shared/resolve";
 import { buildParticipantOptions } from "./picker-model";
 
@@ -221,6 +225,21 @@ export function buildFooterChips(followed: readonly AliasAgent[]): FooterChip[] 
       attention: status.label === "Needs attention",
     };
   });
+}
+
+export interface AgentStatusPill {
+  label: string;
+  tone: AgentPillTone;
+  icon: string;
+}
+
+/** Header pill: the live status in the card's own honest words. */
+export function mapAgentStatusPill(
+  agent: { status?: string; requiresAttention?: boolean } | null | undefined,
+): AgentStatusPill {
+  if (!agent) return { label: "Unknown", tone: "muted", icon: "HelpCircle" };
+  const view = agentStatusView(agent.status ?? "", agent.requiresAttention === true);
+  return { label: view.pillLabel, tone: view.pillTone, icon: view.icon };
 }
 
 /** The last messages of one agent's timeline, oldest first. */

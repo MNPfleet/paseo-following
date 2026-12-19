@@ -73,14 +73,13 @@ Interactive agent chats get one compact, read-only footer item:
   render; the rest collapse into a summary row. The current agent is always
   excluded, even if it is pinned or matches its own child list; there is no
   auto-follow of every agent.
-- **Each card** starts collapsed: status dot with live `useAgent` status
-  (`Running` / `Idle` / `Needs attention`, plus error/unreachable states), the
-  agent name, then a deterministic client-side summary of its latest reply (a
-  bold one-line headline with markdown/code fences stripped and up to two short
-  bullets), a speaker control that reads the summary aloud, followed by the
-  relative-time meta row and Open/Pin actions (Open uses the `paseo://` deep
-  link). Tapping the card body
-  toggles the full message tail; the dot only opens/closes the card.
+- **Each card** has a header status pill (live `useAgent` state: Working / Idle /
+  Needs attention / Error / Unreachable) that toggles the card, a right-aligned
+  relative time, the agent name, a muted summary of the latest reply (headline
+  plus up to two bullets), a **Details** chevron that expands the full tail (the
+  body taps too), outlined Pin / Read aloud / Open chat pills, and a bottom row
+  with a wide Reply button plus chat and `...` icon buttons. The `...` menu holds
+  Pin/Unpin, Mark seen, and Close card.
 - **Live reads** use a tail `timeline.refetch` and `timeline.subscribe`.
   `subscription_restored`, `replacement`, and `rewind` trigger a refetch; ordinary
   timeline events append locally. Subscriptions are released on unmount or agent
@@ -91,8 +90,8 @@ Interactive agent chats get one compact, read-only footer item:
   stored last-seen marker; tapping the chip (or opening the agent) clears it.
   Tapping a chip opens exactly one card (replacing any other). Long-pressing a
   second chip adds it alongside, up to two; a third long-press is ignored. Every
-  open agent's chip leaves the row while its card is shown, and the status dot in
-  each card header closes that one card; its appearance never changes. The footer chevron
+  open agent's chip leaves the row while its card is shown, and the status pill
+  in each card header closes that one card. The footer chevron
   separately switches between the chip row and the full card list; that choice,
   the open cards, and the last-seen markers are remembered in plugin settings.
 - **Instant reply:** each card has a Reply affordance that expands to a short

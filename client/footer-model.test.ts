@@ -11,6 +11,7 @@ import {
   latestAgentReplyTimestamp,
   longPressChip,
   mapAgentStatus,
+  mapAgentStatusPill,
   pressChip,
   pressFooterToggle,
   resolveFollowedAgents,
@@ -249,4 +250,25 @@ test("system lines are labelled System, not the agent", () => {
     "Ellis",
   );
   assert.equal(messages[0].speaker, "System");
+});
+
+test("the header pill maps each live status honestly", () => {
+  assert.deepEqual(mapAgentStatusPill({ status: "running" }), {
+    label: "Working",
+    tone: "accent",
+    icon: "LoaderCircle",
+  });
+  assert.deepEqual(mapAgentStatusPill({ status: "idle" }), {
+    label: "Idle",
+    tone: "success",
+    icon: "Check",
+  });
+  assert.deepEqual(mapAgentStatusPill({ status: "idle", requiresAttention: true }), {
+    label: "Needs attention",
+    tone: "warning",
+    icon: "AlertTriangle",
+  });
+  assert.equal(mapAgentStatusPill({ status: "error" }).tone, "danger");
+  assert.equal(mapAgentStatusPill({ status: "closed" }).label, "Unreachable");
+  assert.equal(mapAgentStatusPill(null).label, "Unknown");
 });
