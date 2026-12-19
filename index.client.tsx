@@ -1,4 +1,7 @@
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type {
+  PluginChatFooterItemProps,
+  PluginClientContext,
+} from "@getpaseo/plugin/client";
 import { RouteReceipt } from "./client/route-receipt";
 import { registerToCommand } from "./client/command";
 import { ToTargetPill } from "./client/route-target-pill";
@@ -13,7 +16,13 @@ export default function contribute(client: PluginClientContext) {
     Component: ToTargetPill,
   });
   if (typeof client.addChatFooterItem === "function") {
-    client.addChatFooterItem({ id: "followed-agents", Component: FollowedAgentsFooter });
+    const FooterWithAudio = (props: PluginChatFooterItemProps) => (
+      <FollowedAgentsFooter
+        {...props}
+        playAudio={(source) => client.playAudio(source)}
+      />
+    );
+    client.addChatFooterItem({ id: "followed-agents", Component: FooterWithAudio });
   }
   client.addTimelineRenderer({
     kind: RECEIPT_KIND,

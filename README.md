@@ -98,11 +98,11 @@ Interactive agent chats get one compact, read-only footer item:
   model and pins the chosen agent; every card also has Unpin.
 - **Strictly read-only:** the cards never send to or append into any agent's
   timeline. Pin/unpin only changes plugin settings.
-- **Read aloud:** the plugin can render WAV speech from local piper through the
-  `to.render-speech` RPC (voices are listed by `to.speech-voices` and chosen in
-  the `speechVoice` setting). A speaker control is not wired into the footer
-  yet, because Paseo only exposes `client.playAudio` to command/action contexts,
-  not to footer items.
+- **Read aloud:** a card's speaker control renders its summary with local piper
+  through the `to.render-speech` RPC (voices are listed by `to.speech-voices`
+  and chosen in the `speechVoice` setting) and plays the WAV through Paseo's
+  `client.playAudio`. It shows preparing/speaking states and errors inline;
+  there is no fake stop button.
 
 Out of scope: reply mirroring into native tabs, LLM calls.
 

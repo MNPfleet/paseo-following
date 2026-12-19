@@ -7,9 +7,10 @@ import {
   useSettings,
 } from "@getpaseo/plugin/client";
 import { settingsRpc } from "@getpaseo/plugin";
-import { ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { renderSpeechRpc } from "../shared/contracts";
 import { receiptDeepLink } from "../shared/receipt";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import {
@@ -40,7 +41,16 @@ import {
   type ChatTimelineEntry,
 } from "./footer-model";
 import { formatRelativeTime } from "./picker-model";
+import {
+  pressReadAloud,
+  readAloudFinished,
+  readAloudLabel,
+  readAloudLoaded,
+  type ReadAloudState,
+} from "./read-aloud";
 import { summarizeReply } from "./reply-summary";
+
+type PlayAudio = (source: { base64: string; mimeType: string }) => Promise<void>;
 
 function toneColor(
   tone: CardStatusTone,
@@ -68,6 +78,7 @@ function FollowedAgentCard({
   onTogglePin,
   onCollapse,
   onReplySeen,
+  playAudio,
 }: {
   agent: AliasAgent;
   hostId: string;
@@ -76,8 +87,12 @@ function FollowedAgentCard({
   onTogglePin(agentId: string, pinned: boolean): void;
   onCollapse?: () => void;
   onReplySeen?: (timestamp: string) => void;
+  playAudio: PlayAudio;
 }) {
   const paseo = usePaseo();
+  const renderSpeech = useRpc(renderSpeechRpc);
+  const [readState, setReadState] = useState<ReadAloudState>("idle");
+  const [readError, setReadError] = useState<string | null>(null);
   const live = useAgent(agent.id, (snapshot) => ({
     status: snapshot.status,
     requiresAttention: snapshot.requiresAttention,
@@ -134,6 +149,26 @@ function FollowedAgentCard({
   const summary = reply ? summarizeReply(reply.text) : null;
   const lastTimestamp = entries[entries.length - 1]?.timestamp ?? live?.lastActivityAt ?? null;
   const relative = formatRelativeTime(lastTimestamp, new Date());
+
+  const readAloud = useCallback(async () => {
+    if (!summary?.headline || readState !== "idle") return;
+    setReadError(null);
+    setReadState((current) => pressReadAloud(current));
+    try {
+      const text = [summary.headline, ...summary.bullets].join(". ");
+      const audio = await renderSpeech({ text });
+      setReadState((current) => readAloudLoaded(current));
+      await playAudio(audio);
+    } catch (speechError) {
+      setReadError(
+        speechError instanceof Error && speechError.message
+          ? speechError.message
+          : "Could not read this summary aloud.",
+      );
+    } finally {
+      setReadState((current) => readAloudFinished(current));
+    }
+  }, [summary, readState, renderSpeech, playAudio]);
 
   return (
     <View
@@ -220,11 +255,6 @@ function FollowedAgentCard({
                 • {bullet}
               </Text>
             ))}
-            {summary.moreCount > 0 ? (
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-                +{summary.moreCount} more
-              </Text>
-            ) : null}
           </View>
         ) : null}
 
@@ -237,6 +267,29 @@ function FollowedAgentCard({
             ))
           : null}
       </Pressable>
+
+      {summary?.headline ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={readAloudLabel(readState)}
+          disabled={readState !== "idle"}
+          onPress={() => void readAloud()}
+          style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+        >
+          <Icon
+            name={readState === "speaking" ? "Volume2" : readState === "loading" ? "LoaderCircle" : "Volume1"}
+            size={13}
+            color={readState === "idle" ? theme.colors.foregroundMuted : theme.colors.accent}
+          />
+          <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+            {readAloudLabel(readState)}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {readError ? (
+        <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{readError}</Text>
+      ) : null}
 
       <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, flex: 1 }}>
@@ -371,7 +424,12 @@ function FollowedAgentChip({
   );
 }
 
-export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterItemProps) {
+export function FollowedAgentsFooter({
+  agentId,
+  host,
+  theme,
+  playAudio,
+}: PluginChatFooterItemProps & { playAudio: PlayAudio }) {
   const paseo = usePaseo();
   const currentAgent = useAgent(agentId, (snapshot) => ({
     background: snapshot.background,
@@ -567,6 +625,7 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
                 setExpandedAgentIds(next.expandedAgentIds);
               }}
               onReplySeen={(timestamp) => markSeen(expandedAgent.id, timestamp)}
+              playAudio={playAudio}
             />
           ))}
         </>
@@ -580,6 +639,7 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
             pinned={pinnedAgentIds.includes(agent.id)}
             onTogglePin={togglePin}
             onReplySeen={(timestamp) => markSeen(agent.id, timestamp)}
+            playAudio={playAudio}
           />
         ))
       )}
