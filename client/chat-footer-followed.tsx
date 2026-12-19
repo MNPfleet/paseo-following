@@ -26,6 +26,7 @@ import {
   visibleFooterChips,
   type CardStatusTone,
 } from "./footer-model";
+import { cardMaxHeight, footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
 import { FollowedAgentChip } from "./followed-agent-chip";
 import { StatusAvatar } from "./status-avatar";
@@ -157,7 +158,14 @@ export function FollowedAgentsFooter({
   );
 
   return (
-    <View style={{ gap: 6, paddingVertical: 6 }}>
+    <View
+      style={{
+        gap: 6,
+        paddingVertical: 6,
+        maxHeight: compact ? footerMaxHeight(true) : undefined,
+        overflow: compact ? "hidden" : "visible",
+      }}
+    >
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, fontWeight: "600", flex: 1 }}>
           FOLLOWING
@@ -220,7 +228,9 @@ export function FollowedAgentsFooter({
             <FollowedAgentCard
               key={expandedAgent.id}
               agent={expandedAgent}
+              fromAgentId={agentId}
               hostId={host.id}
+              maxHeight={cardMaxHeight(expandedAgents.length, true)}
               theme={theme}
               pinned={pinnedAgentIds.includes(expandedAgent.id)}
               onTogglePin={togglePin}
@@ -241,7 +251,9 @@ export function FollowedAgentsFooter({
           <FollowedAgentCard
             key={agent.id}
             agent={agent}
+            fromAgentId={agentId}
             hostId={host.id}
+            maxHeight={cardMaxHeight(1, false)}
             theme={theme}
             pinned={pinnedAgentIds.includes(agent.id)}
             onTogglePin={togglePin}

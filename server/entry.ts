@@ -1,17 +1,28 @@
+import { randomUUID } from "node:crypto";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { PluginTimelineItem } from "@getpaseo/plugin";
 import {
+  agentReplyRpc,
   listSpeechVoicesRpc,
   renderSpeechRpc,
   routeRpc,
 } from "../shared/contracts";
-import { RECEIPT_KIND, RECEIPT_VERSION, type ReceiptData } from "../shared/receipt";
+import {
+  MAX_MESSAGE_CHARS,
+  RECEIPT_KIND,
+  RECEIPT_VERSION,
+  type ReceiptData,
+} from "../shared/receipt";
 import { pickerSettings } from "../shared/settings";
 import { prepareSpeechText, resolveSpeechVoice } from "../shared/speech";
 import { toAliasAgents } from "../shared/resolve";
 import { handleRoute } from "./route";
 import { listPiperVoices, renderSpeechWav } from "./speech";
 import { appendRoutingRecord, resolveRoutingLogPath } from "./store";
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : "Reply failed.";
+}
 
 export function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(pickerSettings);
@@ -45,6 +56,54 @@ export function contribute(server: PluginServerContext) {
       },
       persistRecord: (record) => appendRoutingRecord(logPath, record),
     });
+  });
+
+  server.handle(agentReplyRpc, async ({ fromAgentId, recipientId, message }, { paseo }) => {
+    const text = message.trim();
+    if (!text) return { ok: false, error: "Type a reply first." };
+    if (message.length > MAX_MESSAGE_CHARS) {
+      return {
+        ok: false,
+        error: `Reply is too long: ${message.length} characters; the limit is ${MAX_MESSAGE_CHARS} characters.`,
+      };
+    }
+    const recordId = randomUUID();
+    const createdAt = new Date().toISOString();
+    const record = {
+      id: recordId,
+      createdAt,
+      currentAgentId: fromAgentId,
+      workspaceId: "",
+      hostId: null,
+      alias: recipientId,
+      targetAgentId: recipientId,
+      targetName: recipientId,
+      targetWorkspaceId: null,
+      targetWorkspaceName: null,
+      message: text,
+      messageLength: text.length,
+      deliveryState: "queued" as const,
+      error: null,
+    };
+    try {
+      await paseo.agents.ref(recipientId).send(text, { activeTurnBehavior: "queue" });
+    } catch (sendError) {
+      await appendRoutingRecord(logPath, {
+        ...record,
+        deliveryState: "failed",
+        error: errorMessage(sendError),
+      }).catch(() => {});
+      return { ok: false, error: `Reply failed: ${errorMessage(sendError)}` };
+    }
+    try {
+      await appendRoutingRecord(logPath, record);
+    } catch (persistError) {
+      return {
+        ok: false,
+        error: `Reply was delivered, but the routing record could not be saved: ${errorMessage(persistError)}`,
+      };
+    }
+    return { ok: true, error: null };
   });
 
   server.handle(listSpeechVoicesRpc, async () => ({

@@ -95,6 +95,14 @@ Interactive agent chats get one compact, read-only footer item:
   each card header closes that one card; its appearance never changes. The footer chevron
   separately switches between the chip row and the full card list; that choice,
   the open cards, and the last-seen markers are remembered in plugin settings.
+- **Instant reply:** each card has a Reply affordance that expands to a short
+  input, quick chips, and Send. It queues the message to that one agent
+  (`activeTurnBehavior: "queue"`, never interrupting), shows sending/sent/failed
+  inline, clears on success, collapses after sending, and never appends to the
+  main agent's timeline. Empty or over-4000-character replies are refused inline.
+- **Bounded cards:** card height is capped, the message tail scrolls inside it,
+  long text wraps, and the last known content or a skeleton stays in place while
+  a tail loads so the composer is not pushed off screen with two cards open.
 - **Add agent** (a `+` chip in compact mode) opens the same searchable picker
   model and pins the chosen agent; every card also has Unpin.
 - **Strictly read-only:** the cards never send to or append into any agent's

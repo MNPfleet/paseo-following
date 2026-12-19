@@ -29,3 +29,16 @@ export const listSpeechVoicesRpc = defineRpc({
   input: z.object({}),
   output: z.object({ voices: z.array(z.string()) }),
 });
+
+export const agentReplyRpc = defineRpc({
+  name: "to.reply",
+  input: z.object({
+    fromAgentId: z.string(),
+    recipientId: z.string(),
+    message: z.string(),
+  }),
+  output: z.object({
+    ok: z.boolean(),
+    error: z.string().nullable(),
+  }),
+});

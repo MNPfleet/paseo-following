@@ -14,11 +14,13 @@ export function useTimelineTail(agentId: string, limit: number) {
   const paseo = usePaseo();
   const [entries, setEntries] = useState<ChatTimelineEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const limitRef = useRef(limit);
   limitRef.current = limit;
 
   const loadTail = useCallback(
     async (nextLimit: number) => {
+      setLoading(true);
       try {
         const payload = await paseo.agents.ref(agentId).timeline.refetch({
           direction: "tail",
@@ -28,6 +30,8 @@ export function useTimelineTail(agentId: string, limit: number) {
         setError(null);
       } catch (readError) {
         setError(readError instanceof Error ? readError.message : "Could not read the timeline.");
+      } finally {
+        setLoading(false);
       }
     },
     [paseo, agentId],
@@ -55,5 +59,5 @@ export function useTimelineTail(agentId: string, limit: number) {
     };
   }, [paseo, agentId, loadTail]);
 
-  return { entries, error };
+  return { entries, error, loading };
 }
