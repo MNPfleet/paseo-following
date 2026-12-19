@@ -78,8 +78,8 @@ Interactive agent chats get one compact, read-only footer item:
   relative time, the agent name, a muted summary of the latest reply (headline
   plus up to two bullets), a **Details** chevron that expands the full tail (the
   body taps too). The header and bottom row (wide Reply plus chat and `...`
-  buttons) stay fixed; the `...` menu holds Pin/Unpin, Read aloud, Open chat, Mark
-  seen, and Close card. Only the middle summary, Details, and tail scroll inside
+  buttons) stay fixed; `...` toggles an inline row with Pin/Unpin, Read aloud, and
+  Open chat. Only the middle summary, Details, and tail scroll inside
   the card's bounded height. The reply editor opens in the fixed region directly
   above the bottom row, focuses its input, and shrinks the middle so no row is cut
   off.

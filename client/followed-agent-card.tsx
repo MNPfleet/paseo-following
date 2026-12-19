@@ -1,6 +1,6 @@
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { openExternalUrl, useAgent, useRpc } from "@getpaseo/plugin/client";
-import { Icon, Modal, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { AgentPillTone } from "../shared/agent-status";
@@ -129,7 +129,7 @@ export function FollowedAgentCard({
     () => timelineMessages(entries, agent.title ?? agent.id),
     [entries, agent.title, agent.id],
   );
-  const middleHeight = middleMaxHeight(maxHeight, replyRowVisible(replyState));
+  const middleHeight = middleMaxHeight(maxHeight, replyRowVisible(replyState), view.menuOpen);
   const maxTailRows = tailRowLimit(middleHeight, replyRowVisible(replyState));
   const messages = useMemo(() => {
     if (!view.detailsExpanded) return cardMessages.slice(-2);
@@ -202,14 +202,8 @@ export function FollowedAgentCard({
       if (action === "pin") onTogglePin(agent.id, !pinned);
       else if (action === "read") void readAloud();
       else if (action === "open") openChat();
-      else if (action === "mark-seen") {
-        if (reply?.timestamp) onReplySeen?.(reply.timestamp);
-      } else if (action === "close") {
-        if (onCollapse) onCollapse();
-        else setClosed(true);
-      }
     },
-    [agent.id, pinned, onTogglePin, readAloud, openChat, reply?.timestamp, onReplySeen, onCollapse],
+    [agent.id, pinned, onTogglePin, readAloud, openChat],
   );
 
   return (
@@ -379,6 +373,27 @@ export function FollowedAgentCard({
               ) : null}
             </View>
           ) : null}
+      {view.menuOpen ? (
+        <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          {cardMenuItems({ pinned, readLabel: readAloudLabel(readState) }).map((item) => (
+            <Pressable
+              key={item.id}
+              onPress={() => runMenuAction(item.id)}
+              style={{
+                paddingVertical: 4,
+                paddingHorizontal: 9,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+              }}
+            >
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+                {item.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       {closed ? null : (
         <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
           <Pressable
@@ -407,28 +422,6 @@ export function FollowedAgentCard({
           />
         </View>
       )}
-      <Modal
-        open={view.menuOpen}
-        onOpenChange={(open) => dispatch({ type: open ? "toggle-menu" : "close-menu" })}
-        title="Actions"
-      >
-        <Modal.Content>
-          {cardMenuItems({
-            pinned,
-            canMarkSeen: Boolean(reply?.timestamp),
-            readLabel: readAloudLabel(readState),
-          }).map((item) => (
-            <Pressable
-              key={item.id}
-              disabled={item.disabled}
-              onPress={() => runMenuAction(item.id)}
-              style={{ paddingVertical: 9, opacity: item.disabled ? 0.5 : 1 }}
-            >
-              <Text style={{ color: theme.colors.foreground, fontSize: 13 }}>{item.label}</Text>
-            </Pressable>
-          ))}
-        </Modal.Content>
-      </Modal>
     </View>
   );
 }

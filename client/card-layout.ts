@@ -12,9 +12,13 @@ export function fixedChromeHeight(): number {
   return FIXED_CHROME_HEIGHT;
 }
 
-export function middleMaxHeight(cardHeight: number, replyOpen = false): number {
-  const reservedForReply = replyOpen ? 40 : 0;
-  return Math.max(48, cardHeight - FIXED_CHROME_HEIGHT - reservedForReply);
+export function middleMaxHeight(
+  cardHeight: number,
+  replyOpen = false,
+  menuOpen = false,
+): number {
+  const reserved = (replyOpen ? 40 : 0) + (menuOpen ? 32 : 0);
+  return Math.max(48, cardHeight - FIXED_CHROME_HEIGHT - reserved);
 }
 
 /** Rows of tail worth rendering inside the middle, leaving room for the reply editor. */

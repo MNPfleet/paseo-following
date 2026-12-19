@@ -21,6 +21,7 @@ test("the middle shrinks when the reply editor opens, and tail rows shrink too",
   const card = cardMaxHeight(1, true);
   const middle = middleMaxHeight(card);
   assert.ok(middleMaxHeight(card, true) < middle);
+  assert.ok(middleMaxHeight(card, false, true) < middle);
   assert.ok(tailRowLimit(middle, true) < tailRowLimit(middle, false));
   assert.equal(tailRowLimit(0, true), 0);
 });

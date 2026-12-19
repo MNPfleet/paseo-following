@@ -9,29 +9,19 @@ test("the Details link toggles the full tail open and shut", () => {
   assert.equal(shut.detailsExpanded, false);
 });
 
-test("the ... menu opens, runs an action, and closes", () => {
-  const menu = cardViewReducer(INITIAL_CARD_VIEW, { type: "toggle-menu" });
-  assert.equal(menu.menuOpen, true);
-  const after = cardViewReducer(menu, { type: "menu-action", action: "pin" });
-  assert.equal(after.menuOpen, false);
-  assert.equal(cardViewReducer(menu, { type: "close-menu" }).menuOpen, false);
+test("... toggles the inline action row and hides it on the next tap", () => {
+  const open = cardViewReducer(INITIAL_CARD_VIEW, { type: "toggle-menu" });
+  assert.equal(open.menuOpen, true);
+  const shut = cardViewReducer(open, { type: "toggle-menu" });
+  assert.equal(shut.menuOpen, false);
 });
 
-test("the ... menu holds Pin, Read aloud, Open chat, Mark seen, and Close", () => {
+test("the inline row holds Pin, Read aloud, and Open chat, and an action closes it", () => {
   assert.deepEqual(
-    cardMenuItems({ pinned: false, canMarkSeen: false, readLabel: "Read aloud" }).map((item) => [
-      item.label,
-      item.disabled,
-    ]),
-    [
-      ["Pin", false],
-      ["Read aloud", false],
-      ["Open chat", false],
-      ["Mark seen", true],
-      ["Close card", false],
-    ],
+    cardMenuItems({ pinned: false, readLabel: "Read aloud" }).map((item) => item.label),
+    ["Pin", "Read aloud", "Open chat"],
   );
-  const items = cardMenuItems({ pinned: true, canMarkSeen: true, readLabel: "Speaking…" });
-  assert.equal(items[0].label, "Unpin");
-  assert.equal(items[1].label, "Speaking…");
+  assert.equal(cardMenuItems({ pinned: true, readLabel: "Speaking…" })[0].label, "Unpin");
+  const open = cardViewReducer(INITIAL_CARD_VIEW, { type: "toggle-menu" });
+  assert.equal(cardViewReducer(open, { type: "menu-action", action: "open" }).menuOpen, false);
 });
