@@ -1,26 +1,28 @@
 /** Small, bounded cards so two open cards cannot push the composer away. */
 export function cardMaxHeight(openCount: number, compact: boolean): number {
-  const base = compact ? 260 : 320;
-  if (openCount > 1) return Math.min(base, 190);
+  const base = compact ? 300 : 360;
+  if (openCount > 1) return Math.min(base, 220);
   return base;
 }
 
-const HEADER_AND_TITLE_HEIGHT = 76;
+const FIXED_CHROME_HEIGHT = 168;
 
-/** What remains for the card's scrollable content after its fixed header/title. */
-export function contentMaxHeight(cardHeight: number): number {
-  return Math.max(48, cardHeight - HEADER_AND_TITLE_HEIGHT);
+/** Header, title, pill row and bottom row stay fixed; the middle scrolls. */
+export function fixedChromeHeight(): number {
+  return FIXED_CHROME_HEIGHT;
 }
 
-/**
- * Rows of tail worth rendering: the open reply editor reserves space, so fewer
- * tail rows are mounted rather than letting the newest row be cut off.
- */
-export function tailRowLimit(contentHeight: number, replyOpen: boolean): number {
-  const reservedForReply = replyOpen ? 120 : 0;
-  return Math.max(0, Math.floor((contentHeight - reservedForReply) / 20));
+export function middleMaxHeight(cardHeight: number, replyOpen = false): number {
+  const reservedForReply = replyOpen ? 40 : 0;
+  return Math.max(48, cardHeight - FIXED_CHROME_HEIGHT - reservedForReply);
+}
+
+/** Rows of tail worth rendering inside the middle, leaving room for the reply editor. */
+export function tailRowLimit(middleHeight: number, replyOpen: boolean): number {
+  const reservedForReply = replyOpen ? 80 : 0;
+  return Math.max(0, Math.floor((middleHeight - reservedForReply) / 20));
 }
 
 export function footerMaxHeight(compact: boolean): number {
-  return compact ? 460 : 560;
+  return compact ? 520 : 620;
 }

@@ -7,7 +7,7 @@ import type { AgentPillTone } from "../shared/agent-status";
 import { agentReplyRpc, renderSpeechRpc } from "../shared/contracts";
 import { receiptDeepLink } from "../shared/receipt";
 import type { AliasAgent } from "../shared/resolve";
-import { contentMaxHeight, tailRowLimit } from "./card-layout";
+import { middleMaxHeight, tailRowLimit } from "./card-layout";
 import {
   pressReply,
   QUICK_REPLIES,
@@ -19,7 +19,12 @@ import {
   validateReplyText,
   type CardReplyState,
 } from "./card-reply";
-import { cardViewReducer, INITIAL_CARD_VIEW } from "./card-view";
+import {
+  cardMenuItems,
+  cardViewReducer,
+  INITIAL_CARD_VIEW,
+  type CardMenuActionId,
+} from "./card-view";
 import { mapAgentStatusPill, timelineMessages } from "./footer-model";
 import { formatRelativeTime } from "./picker-model";
 import {
@@ -158,7 +163,8 @@ export function FollowedAgentCard({
     () => timelineMessages(entries, agent.title ?? agent.id),
     [entries, agent.title, agent.id],
   );
-  const maxTailRows = tailRowLimit(contentMaxHeight(maxHeight), replyRowVisible(replyState));
+  const middleHeight = middleMaxHeight(maxHeight, replyRowVisible(replyState));
+  const maxTailRows = tailRowLimit(middleHeight, replyRowVisible(replyState));
   const messages = useMemo(() => {
     if (!view.detailsExpanded) return cardMessages.slice(-2);
     if (maxTailRows === 0) return [];
@@ -219,6 +225,20 @@ export function FollowedAgentCard({
       setReplyError(result.error ?? "Reply failed.");
     }
   }, [replyText, sendReplyRpc, fromAgentId, agent.id]);
+
+  const runMenuAction = useCallback(
+    (action: CardMenuActionId) => {
+      dispatch({ type: "menu-action", action });
+      if (action === "pin") onTogglePin(agent.id, !pinned);
+      else if (action === "mark-seen") {
+        if (reply?.timestamp) onReplySeen?.(reply.timestamp);
+      } else if (action === "close") {
+        if (onCollapse) onCollapse();
+        else setClosed(true);
+      }
+    },
+    [agent.id, pinned, onTogglePin, reply?.timestamp, onReplySeen, onCollapse],
+  );
 
   return (
     <View
@@ -282,7 +302,7 @@ export function FollowedAgentCard({
 
       {closed ? null : (
         <ScrollView
-          style={{ maxHeight: contentMaxHeight(maxHeight) }}
+          style={{ maxHeight: middleHeight }}
           contentContainerStyle={{ gap: 6 }}
         >
           <Pressable onPress={() => dispatch({ type: "toggle-details" })} style={{ gap: 3 }}>
@@ -343,36 +363,31 @@ export function FollowedAgentCard({
             </View>
           ) : null}
 
-          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-            <PillButton
-              label={pinned ? "Unpin" : "Pin"}
-              icon={pinned ? "PinOff" : "Pin"}
-              color={theme.colors.foregroundMuted}
-              onPress={() => onTogglePin(agent.id, !pinned)}
-            />
-            <PillButton
-              label={readAloudLabel(readState)}
-              icon={readState === "speaking" ? "Volume2" : "Volume1"}
-              color={theme.colors.foregroundMuted}
-              disabled={readState !== "idle"}
-              onPress={() => void readAloud()}
-            />
-            <PillButton
-              label="Reply"
-              icon="MessageCircle"
-              color={theme.colors.foregroundMuted}
-              onPress={() => setReplyState((current) => pressReply(current))}
-            />
-            <PillButton
-              label="Open chat"
-              icon="ExternalLink"
-              color={theme.colors.foregroundMuted}
-              onPress={openChat}
-            />
-          </View>
-
           {readError ? (
             <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{readError}</Text>
+          ) : null}
+
+          {view.menuOpen ? (
+            <View
+              style={{
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                borderRadius: 8,
+                backgroundColor: theme.colors.surface2,
+                paddingVertical: 2,
+              }}
+            >
+              {cardMenuItems({ pinned, canMarkSeen: Boolean(reply?.timestamp) }).map((item) => (
+                <Pressable
+                  key={item.id}
+                  disabled={item.disabled}
+                  onPress={() => runMenuAction(item.id)}
+                  style={{ paddingVertical: 7, paddingHorizontal: 10, opacity: item.disabled ? 0.5 : 1 }}
+                >
+                  <Text style={{ color: theme.colors.foreground, fontSize: 12 }}>{item.label}</Text>
+                </Pressable>
+              ))}
+            </View>
           ) : null}
 
           {replyRowVisible(replyState) ? (
@@ -413,6 +428,56 @@ export function FollowedAgentCard({
             </View>
           ) : null}
         </ScrollView>
+      )}
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+            <PillButton
+              label={pinned ? "Unpin" : "Pin"}
+              icon={pinned ? "PinOff" : "Pin"}
+              color={theme.colors.foregroundMuted}
+              onPress={() => onTogglePin(agent.id, !pinned)}
+            />
+            <PillButton
+              label={readAloudLabel(readState)}
+              icon={readState === "speaking" ? "Volume2" : "Volume1"}
+              color={theme.colors.foregroundMuted}
+              disabled={readState !== "idle"}
+              onPress={() => void readAloud()}
+            />
+            <PillButton
+              label="Open chat"
+              icon="ExternalLink"
+              color={theme.colors.foregroundMuted}
+              onPress={openChat}
+            />
+          </View>
+
+      {closed ? null : (
+        <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+          <Pressable
+            onPress={() => setReplyState((current) => pressReply(current))}
+            style={{
+              flex: 1,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 5,
+              paddingVertical: 8,
+              borderRadius: 8,
+              backgroundColor: theme.colors.accent,
+            }}
+          >
+            <Icon name="MessageCircle" size={14} color={theme.colors.accentForeground} />
+            <Text style={{ color: theme.colors.accentForeground, fontWeight: "600", fontSize: 12 }}>
+              Reply
+            </Text>
+          </Pressable>
+          <SquareButton icon="MessageSquare" color={theme.colors.foregroundMuted} onPress={openChat} />
+          <SquareButton
+            icon="MoreHorizontal"
+            color={theme.colors.foregroundMuted}
+            onPress={() => dispatch({ type: "toggle-menu" })}
+          />
+        </View>
       )}
     </View>
   );
