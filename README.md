@@ -77,11 +77,12 @@ Interactive agent chats get one compact, read-only footer item:
   Needs attention / Error / Unreachable) that toggles the card, a right-aligned
   relative time, the agent name, a muted summary of the latest reply (headline
   plus up to two bullets), a **Details** chevron that expands the full tail (the
-  body taps too), and outlined Pin / Read aloud / Open chat pills. The header,
-  pill row, and bottom row (wide Reply plus chat and `...` buttons; the menu has
-  Pin/Unpin, Mark seen, Close card) stay fixed, while only the middle summary,
-  Details, tail, and reply editor scroll inside the card's bounded height. An
-  open reply editor shrinks that middle so no row is cut off.
+  body taps too). The header and bottom row (wide Reply plus chat and `...`
+  buttons) stay fixed; the `...` menu holds Pin/Unpin, Read aloud, Open chat, Mark
+  seen, and Close card. Only the middle summary, Details, and tail scroll inside
+  the card's bounded height. The reply editor opens in the fixed region directly
+  above the bottom row, focuses its input, and shrinks the middle so no row is cut
+  off.
 - **Live reads** use a tail `timeline.refetch` and `timeline.subscribe`.
   `subscription_restored`, `replacement`, and `rewind` trigger a refetch; ordinary
   timeline events append locally. Subscriptions are released on unmount or agent

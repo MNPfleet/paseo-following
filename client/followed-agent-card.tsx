@@ -1,7 +1,7 @@
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { openExternalUrl, useAgent, useRpc } from "@getpaseo/plugin/client";
-import { Icon, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
-import { useCallback, useMemo, useReducer, useState } from "react";
+import { Icon, Modal, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { AgentPillTone } from "../shared/agent-status";
 import { agentReplyRpc, renderSpeechRpc } from "../shared/contracts";
@@ -54,41 +54,6 @@ function pillColor(
     default:
       return colors.foregroundMuted;
   }
-}
-
-function PillButton({
-  label,
-  icon,
-  color,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  icon: string;
-  color: string;
-  disabled?: boolean;
-  onPress(): void;
-}) {
-  return (
-    <Pressable
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        paddingVertical: 5,
-        paddingHorizontal: 9,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: color,
-        opacity: disabled ? 0.5 : 1,
-      }}
-    >
-      <Icon name={icon} size={12} color={color} />
-      <Text style={{ color, fontSize: 11 }}>{label}</Text>
-    </Pressable>
-  );
 }
 
 function SquareButton({
@@ -150,6 +115,7 @@ export function FollowedAgentCard({
   const [replyState, setReplyState] = useState<CardReplyState>("idle");
   const [replyText, setReplyText] = useState("");
   const [replyError, setReplyError] = useState<string | null>(null);
+  const replyInput = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const { entries, error, loading } = useTimelineTail(agent.id, view.detailsExpanded ? 40 : 6);
   const live = useAgent(agent.id, (snapshot) => ({
     status: snapshot.status,
@@ -178,6 +144,10 @@ export function FollowedAgentCard({
   const lastTimestamp = entries[entries.length - 1]?.timestamp ?? live?.lastActivityAt ?? null;
   const relative = formatRelativeTime(lastTimestamp, new Date());
   const name = agent.title?.trim() || agent.id;
+
+  useEffect(() => {
+    if (replyRowVisible(replyState)) replyInput.current?.focus();
+  }, [replyState]);
 
   const openChat = useCallback(() => {
     if (reply?.timestamp) onReplySeen?.(reply.timestamp);
@@ -230,6 +200,8 @@ export function FollowedAgentCard({
     (action: CardMenuActionId) => {
       dispatch({ type: "menu-action", action });
       if (action === "pin") onTogglePin(agent.id, !pinned);
+      else if (action === "read") void readAloud();
+      else if (action === "open") openChat();
       else if (action === "mark-seen") {
         if (reply?.timestamp) onReplySeen?.(reply.timestamp);
       } else if (action === "close") {
@@ -237,7 +209,7 @@ export function FollowedAgentCard({
         else setClosed(true);
       }
     },
-    [agent.id, pinned, onTogglePin, reply?.timestamp, onReplySeen, onCollapse],
+    [agent.id, pinned, onTogglePin, readAloud, openChat, reply?.timestamp, onReplySeen, onCollapse],
   );
 
   return (
@@ -367,32 +339,12 @@ export function FollowedAgentCard({
             <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{readError}</Text>
           ) : null}
 
-          {view.menuOpen ? (
-            <View
-              style={{
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                borderRadius: 8,
-                backgroundColor: theme.colors.surface2,
-                paddingVertical: 2,
-              }}
-            >
-              {cardMenuItems({ pinned, canMarkSeen: Boolean(reply?.timestamp) }).map((item) => (
-                <Pressable
-                  key={item.id}
-                  disabled={item.disabled}
-                  onPress={() => runMenuAction(item.id)}
-                  style={{ paddingVertical: 7, paddingHorizontal: 10, opacity: item.disabled ? 0.5 : 1 }}
-                >
-                  <Text style={{ color: theme.colors.foreground, fontSize: 12 }}>{item.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-
+        </ScrollView>
+      )}
           {replyRowVisible(replyState) ? (
             <View style={{ gap: 4 }}>
               <TextInput
+                ref={replyInput}
                 value={replyText}
                 onChangeText={setReplyText}
                 onSubmitEditing={() => void sendReply()}
@@ -427,30 +379,6 @@ export function FollowedAgentCard({
               ) : null}
             </View>
           ) : null}
-        </ScrollView>
-      )}
-          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-            <PillButton
-              label={pinned ? "Unpin" : "Pin"}
-              icon={pinned ? "PinOff" : "Pin"}
-              color={theme.colors.foregroundMuted}
-              onPress={() => onTogglePin(agent.id, !pinned)}
-            />
-            <PillButton
-              label={readAloudLabel(readState)}
-              icon={readState === "speaking" ? "Volume2" : "Volume1"}
-              color={theme.colors.foregroundMuted}
-              disabled={readState !== "idle"}
-              onPress={() => void readAloud()}
-            />
-            <PillButton
-              label="Open chat"
-              icon="ExternalLink"
-              color={theme.colors.foregroundMuted}
-              onPress={openChat}
-            />
-          </View>
-
       {closed ? null : (
         <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
           <Pressable
@@ -479,6 +407,28 @@ export function FollowedAgentCard({
           />
         </View>
       )}
+      <Modal
+        open={view.menuOpen}
+        onOpenChange={(open) => dispatch({ type: open ? "toggle-menu" : "close-menu" })}
+        title="Actions"
+      >
+        <Modal.Content>
+          {cardMenuItems({
+            pinned,
+            canMarkSeen: Boolean(reply?.timestamp),
+            readLabel: readAloudLabel(readState),
+          }).map((item) => (
+            <Pressable
+              key={item.id}
+              disabled={item.disabled}
+              onPress={() => runMenuAction(item.id)}
+              style={{ paddingVertical: 9, opacity: item.disabled ? 0.5 : 1 }}
+            >
+              <Text style={{ color: theme.colors.foreground, fontSize: 13 }}>{item.label}</Text>
+            </Pressable>
+          ))}
+        </Modal.Content>
+      </Modal>
     </View>
   );
 }

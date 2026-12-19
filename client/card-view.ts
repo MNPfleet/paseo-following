@@ -1,4 +1,4 @@
-export type CardMenuActionId = "pin" | "mark-seen" | "close";
+export type CardMenuActionId = "pin" | "read" | "open" | "mark-seen" | "close";
 
 export interface CardMenuItem {
   id: CardMenuActionId;
@@ -9,9 +9,12 @@ export interface CardMenuItem {
 export function cardMenuItems(input: {
   pinned: boolean;
   canMarkSeen: boolean;
+  readLabel: string;
 }): CardMenuItem[] {
   return [
     { id: "pin", label: input.pinned ? "Unpin" : "Pin", disabled: false },
+    { id: "read", label: input.readLabel, disabled: false },
+    { id: "open", label: "Open chat", disabled: false },
     { id: "mark-seen", label: "Mark seen", disabled: !input.canMarkSeen },
     { id: "close", label: "Close card", disabled: false },
   ];

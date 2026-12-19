@@ -17,14 +17,21 @@ test("the ... menu opens, runs an action, and closes", () => {
   assert.equal(cardViewReducer(menu, { type: "close-menu" }).menuOpen, false);
 });
 
-test("menu actions are Pin/Unpin, Mark seen, and Close, with Mark seen gated", () => {
+test("the ... menu holds Pin, Read aloud, Open chat, Mark seen, and Close", () => {
   assert.deepEqual(
-    cardMenuItems({ pinned: false, canMarkSeen: false }).map((item) => [item.label, item.disabled]),
+    cardMenuItems({ pinned: false, canMarkSeen: false, readLabel: "Read aloud" }).map((item) => [
+      item.label,
+      item.disabled,
+    ]),
     [
       ["Pin", false],
+      ["Read aloud", false],
+      ["Open chat", false],
       ["Mark seen", true],
       ["Close card", false],
     ],
   );
-  assert.equal(cardMenuItems({ pinned: true, canMarkSeen: true })[0].label, "Unpin");
+  const items = cardMenuItems({ pinned: true, canMarkSeen: true, readLabel: "Speaking…" });
+  assert.equal(items[0].label, "Unpin");
+  assert.equal(items[1].label, "Speaking…");
 });
