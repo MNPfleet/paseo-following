@@ -14,3 +14,18 @@ export const routeRpc = defineRpc({
   output: RouteResultSchema,
 });
 
+
+export const renderSpeechRpc = defineRpc({
+  name: "to.render-speech",
+  input: z.object({ text: z.string() }),
+  output: z.object({
+    base64: z.string(),
+    mimeType: z.literal("audio/wav"),
+  }),
+});
+
+export const listSpeechVoicesRpc = defineRpc({
+  name: "to.speech-voices",
+  input: z.object({}),
+  output: z.object({ voices: z.array(z.string()) }),
+});

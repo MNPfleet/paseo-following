@@ -12,6 +12,8 @@ export const PickerSettingsSchema = z.object({
   footerCompactByWorkspace: z.record(z.string(), z.boolean()).default({}),
   /** agentId -> timestamp of the latest reply the captain has seen. */
   lastSeenReplyByAgent: z.record(z.string(), z.string()).default({}),
+  /** Preferred piper voice id; null uses a sensible English default. */
+  speechVoice: z.string().nullable().default(null),
 });
 export type PickerSettingsValues = z.infer<typeof PickerSettingsSchema>;
 
