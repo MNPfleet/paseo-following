@@ -181,6 +181,14 @@ export interface FooterChipSet {
   overflow: number;
 }
 
+/** The open agent's chip is represented by its card, not the icon row. */
+export function visibleFooterChips(
+  chips: readonly FooterChip[],
+  expandedAgentId: string | null,
+): FooterChip[] {
+  return chips.filter((chip) => chip.agentId !== expandedAgentId);
+}
+
 /** Timestamp of the newest message the agent itself wrote, or null. */
 export function latestAgentReplyTimestamp(
   entries: readonly ChatTimelineEntry[],

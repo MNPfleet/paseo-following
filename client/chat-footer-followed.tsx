@@ -34,6 +34,7 @@ import {
   tailMessages,
   timelineEntryFromEvent,
   timelineEventAction,
+  visibleFooterChips,
   type CardStatusTone,
   type ChatTimelineEntry,
 } from "./footer-model";
@@ -144,33 +145,56 @@ function FollowedAgentCard({
         backgroundColor: theme.colors.surface1,
       }}
     >
-      <Pressable
-        onPress={() => {
-          if (onCollapse) onCollapse();
-          else setExpanded((current) => !current);
-        }}
-      >
-        <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+      <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            onCollapse
+              ? `Close ${agent.title?.trim() || agent.id} card`
+              : expanded
+                ? "Collapse messages"
+                : "Expand messages"
+          }
+          onPress={() => {
+            if (onCollapse) onCollapse();
+            else setExpanded((current) => !current);
+          }}
+          style={{
+            width: 44,
+            height: 44,
+            alignItems: "center",
+            justifyContent: "center",
+            marginLeft: -10,
+          }}
+        >
           <View
-            accessibilityLabel={status.label}
             style={{
-              width: 8,
-              height: 8,
-              borderRadius: 4,
-              backgroundColor: toneColor(status.tone, theme.colors),
+              width: 18,
+              height: 18,
+              borderRadius: 9,
+              alignItems: "center",
+              justifyContent: "center",
+              borderWidth: onCollapse ? 2 : 0,
+              borderColor: theme.colors.accent,
             }}
-          />
-          <Text
-            style={{ color: theme.colors.foreground, fontWeight: "600", flex: 1 }}
-            numberOfLines={1}
           >
-            {agent.title?.trim() || agent.id}
-          </Text>
-          {onCollapse ? (
-            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 14 }}>×</Text>
-          ) : null}
-        </View>
-      </Pressable>
+            <View
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: toneColor(status.tone, theme.colors),
+              }}
+            />
+          </View>
+        </Pressable>
+        <Text
+          style={{ color: theme.colors.foreground, fontWeight: "600", flex: 1 }}
+          numberOfLines={1}
+        >
+          {agent.title?.trim() || agent.id}
+        </Text>
+      </View>
 
       {error ? (
         <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{error}</Text>
@@ -494,7 +518,7 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
             style={{ flexGrow: 0 }}
             contentContainerStyle={{ gap: 8, alignItems: "center" }}
           >
-            {chipSet.chips.map((entry) => {
+            {visibleFooterChips(chipSet.chips, expandedAgentId).map((entry) => {
               const agent = resolution.followed.find((candidate) => candidate.id === entry.agentId);
               if (!agent) return null;
               return (

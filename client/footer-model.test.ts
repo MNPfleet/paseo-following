@@ -12,6 +12,7 @@ import {
   pressFooterToggle,
   resolveFollowedAgents,
   tailMessages,
+  visibleFooterChips,
   type FooterToggleState,
   timelineEntryFromEvent,
   timelineEventAction,
@@ -180,4 +181,38 @@ test("footer toggle and inline card never fight each other", () => {
     mode: "full",
     expandedAgentId: null,
   });
+});
+
+test("the open agent's chip hides while its card is open and returns on close", () => {
+  const { chips } = buildFooterChips([agent("a1"), agent("a2"), agent("a3")]);
+  let state: FooterToggleState = { mode: "compact", expandedAgentId: null };
+  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentId).map((c) => c.agentId), [
+    "a1",
+    "a2",
+    "a3",
+  ]);
+
+  state = pressChip(state, "a2");
+  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentId).map((c) => c.agentId), [
+    "a1",
+    "a3",
+  ]);
+
+  state = pressChip(state, "a3");
+  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentId).map((c) => c.agentId), [
+    "a1",
+    "a2",
+  ]);
+
+  state = pressChip(state, "a3");
+  assert.equal(state.expandedAgentId, null);
+  assert.equal(visibleFooterChips(chips, state.expandedAgentId).length, 3);
+
+  state = pressChip(state, "a1");
+  state = closeExpandedCard(state);
+  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentId).map((c) => c.agentId), [
+    "a1",
+    "a2",
+    "a3",
+  ]);
 });
