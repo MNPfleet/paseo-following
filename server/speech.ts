@@ -4,11 +4,18 @@ import os from "node:os";
 import path from "node:path";
 import { buildPiperArgs, voiceIdForModel, type PiperVoice } from "../shared/speech";
 
-export const PIPER_BIN = process.env.PIPER_BIN ?? "/home/x/.local/bin/piper";
-export const PIPER_VOICE_DIRS = [
-  process.env.PIPER_VOICES_DIR ?? "/home/x/.piper-voices",
-  "/home/x/.local/share/piper/voices",
-];
+export const PIPER_BIN = process.env.PIPER_BIN ?? "piper";
+
+/** Env override first, then the usual per-user voice locations (missing dirs are skipped). */
+export function defaultPiperVoiceDirs(homeDir: string = os.homedir()): string[] {
+  return [
+    process.env.PIPER_VOICES_DIR,
+    path.join(homeDir, ".piper-voices"),
+    path.join(homeDir, ".local", "share", "piper", "voices"),
+  ].filter((directory): directory is string => Boolean(directory));
+}
+
+export const PIPER_VOICE_DIRS = defaultPiperVoiceDirs();
 
 async function walkVoices(directory: string, depth = 0): Promise<string[]> {
   if (depth > 4) return [];

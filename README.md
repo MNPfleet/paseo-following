@@ -103,7 +103,9 @@ Interactive agent chats get one compact, read-only footer item:
   through the `to.render-speech` RPC (voices are listed by `to.speech-voices`
   and chosen in the `speechVoice` setting) and plays the WAV through Paseo's
   `client.playAudio`. It shows preparing/speaking states and errors inline;
-  there is no fake stop button.
+  there is no fake stop button. Piper is found on `PATH` (or `PIPER_BIN`), and
+  voices come from `PIPER_VOICES_DIR`, `~/.piper-voices`, or
+  `~/.local/share/piper/voices`; missing directories are skipped.
 
 Out of scope: reply mirroring into native tabs, LLM calls.
 
