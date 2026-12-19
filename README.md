@@ -65,8 +65,9 @@ cross-host delivery, LLM calls.
 
 ## Milestone 2: Room view
 
-A Room agent panel (open it from a workspace's panel launcher) gives the captain
-one shared place to talk to several agents without broadcasting:
+A Room agent panel gives the captain one shared place to talk to several agents
+without broadcasting. Open it from a workspace's panel launcher, or run
+`/room` in an agent composer if the launcher does not list it:
 
 - **Rooms** are stored in plugin storage at
   `$PASEO_HOME/plugin-data/to-router/rooms.json` (default `~/.paseo`), scoped to
