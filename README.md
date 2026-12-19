@@ -76,24 +76,25 @@ Interactive agent chats get one compact, read-only footer item:
 - **Each card** starts collapsed: status dot with live `useAgent` status
   (`Running` / `Idle` / `Needs attention`, plus error/unreachable states), the
   agent name, then a deterministic client-side summary of its latest reply (a
-  bold one-line headline with markdown/code fences stripped, up to two short
-  bullets, and a `+N more` hint), followed by the relative-time meta row and
-  Open/Pin actions (Open uses the `paseo://` deep link). Tapping the card body
+  bold one-line headline with markdown/code fences stripped and up to two short
+  bullets), a speaker control that reads the summary aloud, followed by the
+  relative-time meta row and Open/Pin actions (Open uses the `paseo://` deep
+  link). Tapping the card body
   toggles the full message tail; the dot only opens/closes the card.
 - **Live reads** use a tail `timeline.refetch` and `timeline.subscribe`.
   `subscription_restored`, `replacement`, and `rewind` trigger a refetch; ordinary
   timeline events append locally. Subscriptions are released on unmount or agent
   change. There is no polling and no server hook.
 - **Compact by default:** a single horizontal row of initial chips with
-  status-colored dots (needs-attention uses the danger dot), capped at six plus a `+N` chip.
-  A chip lights in the accent color when that agent has a reply newer than the
+  status-colored dots (needs-attention uses the danger dot). A chip lights in
+  the accent color when that agent has a reply newer than the
   stored last-seen marker; tapping the chip (or opening the agent) clears it.
   Tapping a chip toggles that agent's card open or closed, with up to two inline
   cards at once (opening a third closes the oldest). Every open agent's chip
   leaves the row while its card is shown, and the status dot in each card header
   is the toggle back; its appearance never changes. The footer chevron
-  separately switches between the chip row and the full card list; both that
-  choice and the last-seen markers are remembered in plugin settings.
+  separately switches between the chip row and the full card list; that choice,
+  the open cards, and the last-seen markers are remembered in plugin settings.
 - **Add agent** (a `+` chip in compact mode) opens the same searchable picker
   model and pins the chosen agent; every card also has Unpin.
 - **Strictly read-only:** the cards never send to or append into any agent's
@@ -116,7 +117,7 @@ shared/parse.ts         pure /to argument parser
 shared/resolve.ts       pure alias resolver (exact/prefix/substring, workspaces)
 shared/receipt.ts       receipt schema, formatter, deep-link helper
 shared/contracts.ts     defineRpc contract shared by client and server
-shared/settings.ts      picker recents schema and helpers (plugin settings)
+shared/settings.ts      plugin settings schema/helpers (picker recents, pins, footer mode/open cards, last-seen replies, speech voice)
 server/store.ts         JSONL routing log (latest record per id)
 server/route.ts         pure routing orchestration (testable with fake deps)
 server/entry.ts         wires paseo.agents/workspaces/timeline to server/route
