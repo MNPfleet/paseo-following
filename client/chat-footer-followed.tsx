@@ -19,6 +19,7 @@ import {
 } from "../shared/settings";
 import {
   footerPickerOptions,
+  latestAgentReply,
   mapAgentStatus,
   resolveFollowedAgents,
   tailMessages,
@@ -28,6 +29,7 @@ import {
   type ChatTimelineEntry,
 } from "./footer-model";
 import { formatRelativeTime } from "./picker-model";
+import { summarizeReply } from "./reply-summary";
 
 function toneColor(
   tone: CardStatusTone,
@@ -113,7 +115,10 @@ function FollowedAgentCard({
 
   const status = mapAgentStatus(live ?? agent);
   const messages = tailMessages(entries, expanded ? 20 : 2, agent.title ?? agent.id);
+  const reply = latestAgentReply(entries, agent.title ?? agent.id);
+  const summary = reply ? summarizeReply(reply.text) : null;
   const lastTimestamp = entries[entries.length - 1]?.timestamp ?? live?.lastActivityAt ?? null;
+  const relative = formatRelativeTime(lastTimestamp, new Date());
 
   return (
     <View
@@ -128,37 +133,64 @@ function FollowedAgentCard({
     >
       <Pressable onPress={() => setExpanded((current) => !current)}>
         <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+          <View
+            accessibilityLabel={status.label}
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: toneColor(status.tone, theme.colors),
+            }}
+          />
           <Text
             style={{ color: theme.colors.foreground, fontWeight: "600", flex: 1 }}
             numberOfLines={1}
           >
             {agent.title?.trim() || agent.id}
           </Text>
-          <Text style={{ color: toneColor(status.tone, theme.colors), fontSize: 11 }}>
-            {status.label}
-          </Text>
         </View>
-        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }} numberOfLines={1}>
-          {agent.workspaceName ?? "unknown workspace"} · {formatRelativeTime(lastTimestamp, new Date())}
-        </Text>
       </Pressable>
 
       {error ? (
         <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{error}</Text>
-      ) : (
-        messages.map((message) => (
+      ) : summary?.headline ? (
+        <View style={{ gap: 2 }}>
           <Text
-            key={message.id}
-            style={{ color: theme.colors.foreground, fontSize: 12 }}
-            numberOfLines={expanded ? undefined : 2}
+            style={{ color: theme.colors.foreground, fontWeight: "700", fontSize: 12 }}
+            numberOfLines={1}
           >
-            <Text style={{ color: theme.colors.foregroundMuted }}>{message.speaker}: </Text>
-            {message.text}
+            {summary.headline}
           </Text>
-        ))
-      )}
+          {summary.bullets.map((bullet, index) => (
+            <Text
+              key={`${index}:${bullet}`}
+              style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}
+              numberOfLines={1}
+            >
+              • {bullet}
+            </Text>
+          ))}
+          {summary.moreCount > 0 ? (
+            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+              +{summary.moreCount} more
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {expanded
+        ? messages.map((message) => (
+            <Text key={message.id} style={{ color: theme.colors.foreground, fontSize: 12 }}>
+              <Text style={{ color: theme.colors.foregroundMuted }}>{message.speaker}: </Text>
+              {message.text}
+            </Text>
+          ))
+        : null}
 
       <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, flex: 1 }}>
+          {status.label} · {relative}
+        </Text>
         <Pressable onPress={() => void openExternalUrl(receiptDeepLink(hostId, agent.id))}>
           <Text style={{ color: theme.colors.accent, fontSize: 11 }}>Open</Text>
         </Pressable>

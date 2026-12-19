@@ -72,10 +72,13 @@ Interactive agent chats get one compact, read-only footer item:
   `paseo.parent-agent-id` label points at it), deduplicated. At most five cards
   render; the rest collapse into a summary row. There is no auto-follow of every
   agent.
-- **Each card** starts collapsed: agent name, live status from `useAgent`
+- **Each card** starts collapsed: status dot with live `useAgent` status
   (`Running` / `Finished` / `Needs attention`, plus error/unreachable states), the
-  last one or two timeline messages, a relative time, and Open (via the
-  `paseo://` deep link). Expanding loads more messages.
+  agent name, then a deterministic client-side summary of its latest reply (a
+  bold one-line headline with markdown/code fences stripped, up to two short
+  bullets, and a `+N more` hint), followed by the relative-time meta row and
+  Open/Pin actions (Open uses the `paseo://` deep link). Expanding loads and
+  shows the full message tail.
 - **Live reads** use a tail `timeline.refetch` and `timeline.subscribe`.
   `subscription_restored`, `replacement`, and `rewind` trigger a refetch; ordinary
   timeline events append locally. Subscriptions are released on unmount or agent
@@ -108,6 +111,7 @@ client/target-selection.ts    per-agent selected target state
 client/route-receipt.tsx timeline renderer
 client/chat-footer-followed.tsx  read-only followed-agent cards in agent chats
 client/footer-model.ts  pure followed-set, status, tail, and refetch decisions
+client/reply-summary.ts  pure deterministic reply headline/bullet summarizer
 ```
 
 ## Development

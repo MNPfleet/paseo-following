@@ -94,9 +94,47 @@ export interface ChatTimelineEntry {
 
 export interface ChatMessage {
   id: string;
+  role: "agent" | "captain" | "system";
   speaker: string;
   text: string;
   timestamp: string;
+}
+
+function allMessages(
+  entries: readonly ChatTimelineEntry[],
+  agentName: string,
+): ChatMessage[] {
+  const messages: ChatMessage[] = [];
+  entries.forEach((entry, index) => {
+    const item = entry.item;
+    if (!item?.type) return;
+    const role: ChatMessage["role"] | null =
+      item.type === "assistant_message"
+        ? "agent"
+        : item.type === "user_message"
+          ? "captain"
+          : item.type === "error" || item.type === "notification"
+            ? "system"
+            : null;
+    if (!role) return;
+    const speaker =
+      role === "captain" ? "Captain" : agentName;
+    const text = (item.text ?? item.message ?? "").trim();
+    if (!text) return;
+    const timestamp = entry.timestamp ?? "";
+    messages.push({
+      id: `${entry.seqStart ?? timestamp}:${index}:${item.type}`,
+      role,
+      speaker,
+      text,
+      timestamp,
+    });
+  });
+  return messages.sort(
+    (a, b) =>
+      (Date.parse(a.timestamp) || 0) - (Date.parse(b.timestamp) || 0) ||
+      a.id.localeCompare(b.id),
+  );
 }
 
 /** The last messages of one agent's timeline, oldest first. */
@@ -106,36 +144,15 @@ export function tailMessages(
   agentName = "Agent",
 ): ChatMessage[] {
   if (limit <= 0) return [];
-  const messages: ChatMessage[] = [];
-  entries.forEach((entry, index) => {
-    const item = entry.item;
-    if (!item?.type) return;
-    const speaker =
-      item.type === "assistant_message"
-        ? agentName
-        : item.type === "user_message"
-          ? "Captain"
-          : item.type === "error" || item.type === "notification"
-            ? agentName
-            : null;
-    if (!speaker) return;
-    const text = (item.text ?? item.message ?? "").trim();
-    if (!text) return;
-    const timestamp = entry.timestamp ?? "";
-    messages.push({
-      id: `${entry.seqStart ?? timestamp}:${index}:${item.type}`,
-      speaker,
-      text,
-      timestamp,
-    });
-  });
-  return messages
-    .sort(
-      (a, b) =>
-        (Date.parse(a.timestamp) || 0) - (Date.parse(b.timestamp) || 0) ||
-        a.id.localeCompare(b.id),
-    )
-    .slice(-limit);
+  return allMessages(entries, agentName).slice(-limit);
+}
+
+/** The most recent message the agent itself wrote, for the card summary. */
+export function latestAgentReply(
+  entries: readonly ChatTimelineEntry[],
+  agentName = "Agent",
+): ChatMessage | null {
+  return [...allMessages(entries, agentName)].reverse().find((message) => message.role === "agent") ?? null;
 }
 
 export type TimelineEventAction = "refetch" | "append" | "ignore";
