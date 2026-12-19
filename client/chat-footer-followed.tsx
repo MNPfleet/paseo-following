@@ -28,6 +28,7 @@ import {
   latestAgentReply,
   latestAgentReplyTimestamp,
   mapAgentStatus,
+  pressCardBody,
   pressChip,
   pressFooterToggle,
   resolveFollowedAgents,
@@ -195,41 +196,47 @@ function FollowedAgentCard({
         </Text>
       </View>
 
-      {error ? (
-        <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{error}</Text>
-      ) : summary?.headline ? (
-        <View style={{ gap: 2 }}>
-          <Text
-            style={{ color: theme.colors.foreground, fontWeight: "700", fontSize: 12 }}
-            numberOfLines={1}
-          >
-            {summary.headline}
-          </Text>
-          {summary.bullets.map((bullet, index) => (
+      <Pressable
+        accessibilityLabel={expanded ? "Collapse message tail" : "Expand message tail"}
+        onPress={() => setExpanded((current) => pressCardBody(current))}
+        style={{ gap: 4 }}
+      >
+        {error ? (
+          <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{error}</Text>
+        ) : summary?.headline ? (
+          <View style={{ gap: 2 }}>
             <Text
-              key={`${index}:${bullet}`}
-              style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}
+              style={{ color: theme.colors.foreground, fontWeight: "700", fontSize: 12 }}
               numberOfLines={1}
             >
-              • {bullet}
+              {summary.headline}
             </Text>
-          ))}
-          {summary.moreCount > 0 ? (
-            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-              +{summary.moreCount} more
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
+            {summary.bullets.map((bullet, index) => (
+              <Text
+                key={`${index}:${bullet}`}
+                style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}
+                numberOfLines={1}
+              >
+                • {bullet}
+              </Text>
+            ))}
+            {summary.moreCount > 0 ? (
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+                +{summary.moreCount} more
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
-      {expanded
-        ? messages.map((message) => (
-            <Text key={message.id} style={{ color: theme.colors.foreground, fontSize: 12 }}>
-              <Text style={{ color: theme.colors.foregroundMuted }}>{message.speaker}: </Text>
-              {message.text}
-            </Text>
-          ))
-        : null}
+        {expanded
+          ? messages.map((message) => (
+              <Text key={message.id} style={{ color: theme.colors.foreground, fontSize: 12 }}>
+                <Text style={{ color: theme.colors.foregroundMuted }}>{message.speaker}: </Text>
+                {message.text}
+              </Text>
+            ))
+          : null}
+      </Pressable>
 
       <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, flex: 1 }}>

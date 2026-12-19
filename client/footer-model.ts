@@ -225,6 +225,11 @@ export function hasUnreadReply(
   return (Date.parse(latest) || 0) > (Date.parse(lastSeen) || 0);
 }
 
+/** Tapping the card body, away from its controls, flips the tail open or shut. */
+export function pressCardBody(expanded: boolean): boolean {
+  return !expanded;
+}
+
 /** One chip per followed agent, in followed order, capped with an overflow count. */
 export function buildFooterChips(
   followed: readonly AliasAgent[],

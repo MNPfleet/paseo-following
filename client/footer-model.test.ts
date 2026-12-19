@@ -8,6 +8,7 @@ import {
   hasUnreadReply,
   latestAgentReplyTimestamp,
   mapAgentStatus,
+  pressCardBody,
   pressChip,
   pressFooterToggle,
   resolveFollowedAgents,
@@ -214,4 +215,9 @@ test("the dot's status tone does not depend on open or unread state", () => {
   const seen = buildFooterChips([base], 6, { a1: false }).chips[0];
   assert.equal(unread.tone, seen.tone);
   assert.equal(unread.tone, "active");
+});
+
+test("tapping the card body toggles the message tail", () => {
+  assert.equal(pressCardBody(false), true);
+  assert.equal(pressCardBody(true), false);
 });

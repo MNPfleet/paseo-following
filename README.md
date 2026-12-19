@@ -77,8 +77,8 @@ Interactive agent chats get one compact, read-only footer item:
   agent name, then a deterministic client-side summary of its latest reply (a
   bold one-line headline with markdown/code fences stripped, up to two short
   bullets, and a `+N more` hint), followed by the relative-time meta row and
-  Open/Pin actions (Open uses the `paseo://` deep link). Expanding loads and
-  shows the full message tail.
+  Open/Pin actions (Open uses the `paseo://` deep link). Tapping the card body
+  toggles the full message tail; the dot only opens/closes the card.
 - **Live reads** use a tail `timeline.refetch` and `timeline.subscribe`.
   `subscription_restored`, `replacement`, and `rewind` trigger a refetch; ordinary
   timeline events append locally. Subscriptions are released on unmount or agent
