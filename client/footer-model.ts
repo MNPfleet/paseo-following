@@ -144,6 +144,7 @@ export interface FooterChip {
   statusLabel: string;
   tone: CardStatusTone;
   attention: boolean;
+  unread: boolean;
 }
 
 export interface FooterChipSet {
@@ -151,10 +152,32 @@ export interface FooterChipSet {
   overflow: number;
 }
 
+/** Timestamp of the newest message the agent itself wrote, or null. */
+export function latestAgentReplyTimestamp(
+  entries: readonly ChatTimelineEntry[],
+  agentName = "Agent",
+): string | null {
+  const reply = latestAgentReply(entries, agentName);
+  return reply?.timestamp || null;
+}
+
+/** A reply is unread when it is newer than the stored last-seen marker. */
+export function hasUnreadReply(
+  entries: readonly ChatTimelineEntry[],
+  lastSeen: string | null | undefined,
+  agentName = "Agent",
+): boolean {
+  const latest = latestAgentReplyTimestamp(entries, agentName);
+  if (!latest) return false;
+  if (!lastSeen) return true;
+  return (Date.parse(latest) || 0) > (Date.parse(lastSeen) || 0);
+}
+
 /** One chip per followed agent, in followed order, capped with an overflow count. */
 export function buildFooterChips(
   followed: readonly AliasAgent[],
   cap = 6,
+  unreadByAgentId: Readonly<Record<string, boolean>> = {},
 ): FooterChipSet {
   const chips = followed.map((agent) => {
     const status = mapAgentStatus(agent);
@@ -166,6 +189,7 @@ export function buildFooterChips(
       statusLabel: status.label,
       tone: status.tone,
       attention: status.label === "Needs attention",
+      unread: unreadByAgentId[agent.id] === true,
     };
   });
   return {

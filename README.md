@@ -85,8 +85,11 @@ Interactive agent chats get one compact, read-only footer item:
   change. There is no polling and no server hook.
 - **Compact by default:** a single horizontal row of initial chips with
   status-colored dots and an attention badge, capped at six plus a `+N` chip.
+  A chip lights in the accent color when that agent has a reply newer than the
+  stored last-seen marker; tapping the chip (or opening the agent) clears it.
   Tapping a chip opens that agent's card; the chevron expands the whole footer,
-  and that choice is remembered per workspace in plugin settings.
+  and both that choice and the last-seen markers are remembered in plugin
+  settings.
 - **Add agent** (a `+` chip in compact mode) opens the same searchable picker
   model and pins the chosen agent; every card also has Unpin.
 - **Strictly read-only:** the cards never send to or append into any agent's

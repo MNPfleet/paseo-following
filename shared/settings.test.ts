@@ -4,9 +4,11 @@ import {
   footerCompactFor,
   isPinned,
   lastPickedFor,
+  lastSeenReplyFor,
   PickerSettingsSchema,
   withFooterCompact,
   withLastPicked,
+  withLastSeenReply,
   withPinned,
 } from "./settings";
 
@@ -48,4 +50,14 @@ test("footer compact state persists per workspace and defaults to compact", () =
   const collapsedAgain = withFooterCompact(expanded, "w1", true);
   assert.equal(footerCompactFor(collapsedAgain, "w1"), true);
   assert.deepEqual(collapsedAgain.footerCompactByWorkspace, { w1: true });
+});
+
+test("last-seen reply markers persist per agent", () => {
+  const empty = PickerSettingsSchema.parse({});
+  assert.equal(lastSeenReplyFor(empty, "a1"), null);
+  const marked = withLastSeenReply(empty, "a1", "2026-01-01T00:00:00.000Z");
+  assert.equal(lastSeenReplyFor(marked, "a1"), "2026-01-01T00:00:00.000Z");
+  assert.equal(lastSeenReplyFor(marked, "a2"), null);
+  const roundTrip = PickerSettingsSchema.parse(JSON.parse(JSON.stringify(marked)));
+  assert.deepEqual(roundTrip, marked);
 });

@@ -17,12 +17,15 @@ import {
   PICKER_SETTINGS_ID,
   pickerSettings,
   withFooterCompact,
+  withLastSeenReply,
   withPinned,
 } from "../shared/settings";
 import {
   buildFooterChips,
   footerPickerOptions,
+  hasUnreadReply,
   latestAgentReply,
+  latestAgentReplyTimestamp,
   mapAgentStatus,
   resolveFollowedAgents,
   tailMessages,
@@ -59,6 +62,7 @@ function FollowedAgentCard({
   pinned,
   onTogglePin,
   onCollapse,
+  onReplySeen,
 }: {
   agent: AliasAgent;
   hostId: string;
@@ -66,6 +70,7 @@ function FollowedAgentCard({
   pinned: boolean;
   onTogglePin(agentId: string, pinned: boolean): void;
   onCollapse?: () => void;
+  onReplySeen?: (timestamp: string) => void;
 }) {
   const paseo = usePaseo();
   const live = useAgent(agent.id, (snapshot) => ({
@@ -201,7 +206,13 @@ function FollowedAgentCard({
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, flex: 1 }}>
           {status.label} · {relative}
         </Text>
-        <Pressable onPress={() => void openExternalUrl(receiptDeepLink(hostId, agent.id))}>
+        <Pressable
+          onPress={() => {
+            const latest = latestAgentReplyTimestamp(entries, agent.title ?? agent.id);
+            if (latest) onReplySeen?.(latest);
+            void openExternalUrl(receiptDeepLink(hostId, agent.id));
+          }}
+        >
           <Text style={{ color: theme.colors.accent, fontSize: 11 }}>Open</Text>
         </Pressable>
         <Pressable onPress={() => onTogglePin(agent.id, !pinned)}>
@@ -216,6 +227,131 @@ function FollowedAgentCard({
         </Pressable>
       </View>
     </View>
+  );
+}
+
+function FollowedAgentChip({
+  agent,
+  lastSeen,
+  theme,
+  onPress,
+  onSeen,
+}: {
+  agent: AliasAgent;
+  lastSeen: string | null;
+  theme: PluginChatFooterItemProps["theme"];
+  onPress(): void;
+  onSeen(timestamp: string): void;
+}) {
+  const paseo = usePaseo();
+  const live = useAgent(agent.id, (snapshot) => ({
+    status: snapshot.status,
+    requiresAttention: snapshot.requiresAttention,
+    lastActivityAt: snapshot.lastActivityAt,
+  }));
+  const [entries, setEntries] = useState<ChatTimelineEntry[]>([]);
+  const limit = useRef(10);
+  const name = agent.title?.trim() || agent.id;
+
+  const loadTail = useCallback(async () => {
+    try {
+      const payload = await paseo.agents.ref(agent.id).timeline.refetch({
+        direction: "tail",
+        limit: limit.current,
+      });
+      setEntries(payload.entries as unknown as ChatTimelineEntry[]);
+    } catch {
+      setEntries([]);
+    }
+  }, [paseo, agent.id]);
+
+  useEffect(() => {
+    void loadTail();
+    const subscription = paseo.agents.ref(agent.id).timeline.subscribe((event) => {
+      const action = timelineEventAction(event);
+      if (action === "refetch") {
+        void loadTail();
+      } else if (action === "append") {
+        const entry = timelineEntryFromEvent(event, new Date().toISOString());
+        if (entry) setEntries((current) => [...current, entry]);
+      }
+    });
+    void subscription.ready.catch(() => {});
+    return () => {
+      void subscription.release();
+    };
+  }, [paseo, agent.id, loadTail]);
+
+  const status = mapAgentStatus(live ?? agent);
+  const unread = hasUnreadReply(entries, lastSeen, name);
+  const initial = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase();
+
+  return (
+    <Pressable
+      accessibilityLabel={`${name}${unread ? ", new reply" : ""}${status.label === "Needs attention" ? ", needs attention" : ""}`}
+      onPress={() => {
+        const latest = latestAgentReplyTimestamp(entries, name);
+        if (latest && unread) onSeen(latest);
+        onPress();
+      }}
+      style={{ alignItems: "center" }}
+    >
+      <View
+        style={{
+          width: 30,
+          height: 30,
+          borderRadius: 15,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: unread ? theme.colors.accent : theme.colors.surface2,
+          borderWidth: unread ? 2 : 1,
+          borderColor: unread ? theme.colors.accent : theme.colors.border,
+        }}
+      >
+        <Text
+          style={{
+            color: unread ? theme.colors.accentForeground : theme.colors.foreground,
+            fontSize: 11,
+            fontWeight: unread ? "800" : "700",
+          }}
+        >
+          {initial}
+        </Text>
+        <View
+          style={{
+            position: "absolute",
+            right: -1,
+            bottom: -1,
+            width: 9,
+            height: 9,
+            borderRadius: 5,
+            backgroundColor: toneColor(status.tone, theme.colors),
+            borderWidth: 1,
+            borderColor: theme.colors.surface0,
+          }}
+        />
+        {status.label === "Needs attention" ? (
+          <View
+            style={{
+              position: "absolute",
+              right: -3,
+              top: -3,
+              minWidth: 11,
+              height: 11,
+              borderRadius: 6,
+              paddingHorizontal: 2,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: theme.colors.statusDanger,
+            }}
+          >
+            <Text style={{ color: theme.colors.accentForeground, fontSize: 8, fontWeight: "700" }}>
+              !
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
   );
 }
 
@@ -247,6 +383,8 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
   const workspaceKey = currentAgent?.workspaceId ?? agentId;
   const compact = settings.status === "ready" ? footerCompactFor(settings.values, workspaceKey) : true;
   const pinnedAgentIds = settings.status === "ready" ? settings.values.pinnedAgentIds : [];
+  const lastSeenByAgent =
+    settings.status === "ready" ? settings.values.lastSeenReplyByAgent : {};
   const resolution = useMemo(
     () =>
       resolveFollowedAgents({
@@ -270,6 +408,18 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
       void writeSettings({
         revision: settings.revision,
         values: withPinned(settings.values, targetId, pinned),
+      }).catch(() => {});
+    },
+    [settings, writeSettings],
+  );
+
+  const markSeen = useCallback(
+    (targetId: string, timestamp: string) => {
+      if (settings.status !== "ready") return;
+      if (settings.values.lastSeenReplyByAgent[targetId] === timestamp) return;
+      void writeSettings({
+        revision: settings.revision,
+        values: withLastSeenReply(settings.values, targetId, timestamp),
       }).catch(() => {});
     },
     [settings, writeSettings],
@@ -372,15 +522,24 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
             style={{ flexGrow: 0 }}
             contentContainerStyle={{ gap: 8, alignItems: "center" }}
           >
-            {chipSet.chips.map((entry) =>
-              chip(
-                entry.agentId,
-                entry.initial,
-                entry.tone,
-                entry.attention,
-                () => setExpandedAgentId((current) => (current === entry.agentId ? null : entry.agentId)),
-              ),
-            )}
+            {chipSet.chips.map((entry) => {
+              const agent = resolution.followed.find((candidate) => candidate.id === entry.agentId);
+              if (!agent) return null;
+              return (
+                <FollowedAgentChip
+                  key={entry.agentId}
+                  agent={agent}
+                  lastSeen={lastSeenByAgent[agent.id] ?? null}
+                  theme={theme}
+                  onPress={() =>
+                    setExpandedAgentId((current) =>
+                      current === entry.agentId ? null : entry.agentId,
+                    )
+                  }
+                  onSeen={(timestamp) => markSeen(agent.id, timestamp)}
+                />
+              );
+            })}
             {chipSet.overflow > 0
               ? chip(`overflow`, `+${chipSet.overflow}`, "muted", false, () => setCompact(false))
               : null}
@@ -394,6 +553,7 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
               pinned={pinnedAgentIds.includes(expandedAgent.id)}
               onTogglePin={togglePin}
               onCollapse={() => setExpandedAgentId(null)}
+              onReplySeen={(timestamp) => markSeen(expandedAgent.id, timestamp)}
             />
           ) : null}
         </>
@@ -406,6 +566,7 @@ export function FollowedAgentsFooter({ agentId, host, theme }: PluginChatFooterI
             theme={theme}
             pinned={pinnedAgentIds.includes(agent.id)}
             onTogglePin={togglePin}
+            onReplySeen={(timestamp) => markSeen(agent.id, timestamp)}
           />
         ))
       )}

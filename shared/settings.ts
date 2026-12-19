@@ -10,6 +10,8 @@ export const PickerSettingsSchema = z.object({
   pinnedAgentIds: z.array(z.string()).default([]),
   /** workspaceId -> whether the footer is compact there; missing means compact. */
   footerCompactByWorkspace: z.record(z.string(), z.boolean()).default({}),
+  /** agentId -> timestamp of the latest reply the captain has seen. */
+  lastSeenReplyByAgent: z.record(z.string(), z.string()).default({}),
 });
 export type PickerSettingsValues = z.infer<typeof PickerSettingsSchema>;
 
@@ -71,6 +73,24 @@ export function withFooterCompact(
     footerCompactByWorkspace: {
       ...values.footerCompactByWorkspace,
       [workspaceId]: compact,
+    },
+  };
+}
+
+export function lastSeenReplyFor(values: PickerSettingsValues, agentId: string): string | null {
+  return values.lastSeenReplyByAgent[agentId] ?? null;
+}
+
+export function withLastSeenReply(
+  values: PickerSettingsValues,
+  agentId: string,
+  timestamp: string,
+): PickerSettingsValues {
+  return {
+    ...values,
+    lastSeenReplyByAgent: {
+      ...values.lastSeenReplyByAgent,
+      [agentId]: timestamp,
     },
   };
 }

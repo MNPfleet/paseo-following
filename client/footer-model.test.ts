@@ -4,6 +4,8 @@ import type { AliasAgent } from "../shared/resolve";
 import {
   buildFooterChips,
   footerPickerOptions,
+  hasUnreadReply,
+  latestAgentReplyTimestamp,
   mapAgentStatus,
   resolveFollowedAgents,
   tailMessages,
@@ -123,4 +125,29 @@ test("compact chips keep followed order, cap with overflow, and carry status", (
   assert.equal(result.chips[0].tone, "active");
   assert.equal(result.chips[1].attention, true);
   assert.equal(result.chips[1].tone, "warning");
+});
+
+test("unread replies are detected from timeline items and last-seen markers", () => {
+  const entries = [
+    { timestamp: "2026-01-01T00:00:00.000Z", item: { type: "user_message", text: "question" } },
+    { timestamp: "2026-01-01T00:01:00.000Z", item: { type: "assistant_message", text: "first" } },
+    { timestamp: "2026-01-01T00:02:00.000Z", item: { type: "assistant_message", text: "latest" } },
+  ];
+  assert.equal(latestAgentReplyTimestamp(entries), "2026-01-01T00:02:00.000Z");
+  assert.equal(hasUnreadReply(entries, null), true);
+  assert.equal(hasUnreadReply(entries, "2026-01-01T00:01:00.000Z"), true);
+  assert.equal(hasUnreadReply(entries, "2026-01-01T00:02:00.000Z"), false);
+  assert.equal(hasUnreadReply(entries, "2026-01-02T00:00:00.000Z"), false);
+  assert.equal(hasUnreadReply([], null), false);
+});
+
+test("reply and attention states combine on one chip", () => {
+  const { chips } = buildFooterChips(
+    [agent("a1", { requiresAttention: true, status: "idle" })],
+    6,
+    { a1: true },
+  );
+  assert.equal(chips[0].attention, true);
+  assert.equal(chips[0].unread, true);
+  assert.equal(chips[0].tone, "warning");
 });
