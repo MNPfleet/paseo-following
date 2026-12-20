@@ -18,7 +18,7 @@ import {
   compactChipWindow,
   visibleFollowingAgents,
   ringToneForAgent,
-  tierMenuItems,
+  tierControlOptions,
   timelineMessages,
   mapAgentStatusPill,
   pressChip,
@@ -294,12 +294,13 @@ test("compact chip window caps and counts overflow", () => {
   assert.equal(window.overflow, 2);
 });
 
-test("tier menu labels are ordered and mark the current tier", () => {
-  assert.deepEqual(tierMenuItems("main"), [
+test("tier control labels are ordered and mark the current tier", () => {
+  assert.deepEqual(tierControlOptions("main"), [
     { tier: "here", label: "Here", selected: false },
     { tier: "main", label: "Main", selected: true },
     { tier: "everywhere", label: "Everywhere", selected: false },
   ]);
+  assert.deepEqual(Object.keys(tierControlOptions("here")[0]), ["tier", "label", "selected"]);
 });
 
 test("open agent chips are hidden by default and filled on request", () => {

@@ -247,7 +247,7 @@ export const FOLLOWING_TIER_LABELS: Record<FollowingTier, string> = {
   everywhere: "Everywhere",
 };
 
-export function tierMenuItems(
+export function tierControlOptions(
   current: FollowingTier,
 ): Array<{ tier: FollowingTier; label: string; selected: boolean }> {
   return (["here", "main", "everywhere"] as const).map((tier) => ({

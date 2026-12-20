@@ -24,13 +24,11 @@ import {
   closeExpandedCard,
   compactChipWindow,
   filterFollowedByTier,
-  FOLLOWING_TIER_LABELS,
   mapAgentStatus,
   longPressChip,
   pressChip,
   resolveFollowedAgents,
   visibleFollowingAgents,
-  tierMenuItems,
 } from "./footer-model";
 import { footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
@@ -81,7 +79,6 @@ export function FollowedAgentsFooter({
   const [broadcastRows, setBroadcastRows] = useState<BroadcastResultRow[]>([]);
   const sendToAgent = useRpc(agentReplyRpc);
   const [expandedAgentIds, setExpandedAgentIds] = useState<string[]>([]);
-  const [tierMenuOpen, setTierMenuOpen] = useState(false);
 
   useEffect(() => {
     void Promise.all([
@@ -381,62 +378,43 @@ export function FollowedAgentsFooter({
                 <Text style={{ color: theme.colors.foregroundMuted }}>+</Text>
               </Pressable>
             </ScrollView>
-            <Pressable
-              onPress={() => setTierMenuOpen((current) => !current)}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 3,
-                paddingVertical: 5,
-                paddingHorizontal: 8,
-                borderRadius: 999,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                backgroundColor: theme.colors.surface2,
-              }}
-            >
-              <Icon name="Eye" size={11} color={theme.colors.foregroundMuted} />
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>
-                {FOLLOWING_TIER_LABELS[tier]}
-              </Text>
-              <Icon name="ChevronDown" size={11} color={theme.colors.foregroundMuted} />
-            </Pressable>
-          </View>
-          {tierMenuOpen ? (
             <View
               style={{
-                alignSelf: "flex-end",
-                minWidth: 120,
-                borderRadius: 8,
+                flexDirection: "row",
+                padding: 2,
+                borderRadius: 999,
+                backgroundColor: theme.colors.surface2,
                 borderWidth: 1,
                 borderColor: theme.colors.border,
-                backgroundColor: theme.colors.surface2,
-                paddingVertical: 2,
               }}
             >
-              {tierMenuItems(tier).map((item) => (
-                <Pressable
-                  key={item.tier}
-                  onPress={() => {
-                    setTier(item.tier);
-                    setTierMenuOpen(false);
-                  }}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
-                    paddingVertical: 6,
-                    paddingHorizontal: 9,
-                  }}
-                >
-                  <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.caption, flex: 1 }}>
-                    {item.label}
-                  </Text>
-                  {item.selected ? <Icon name="Check" size={11} color={theme.colors.accent} /> : null}
-                </Pressable>
-              ))}
+              {FOLLOWING_TIERS.map((option) => {
+                const active = tier === option;
+                return (
+                  <Pressable
+                    key={option}
+                    onPress={() => setTier(option)}
+                    style={{
+                      paddingVertical: 3,
+                      paddingHorizontal: 5,
+                      borderRadius: 999,
+                      backgroundColor: active ? theme.colors.foreground : "transparent",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: active ? theme.colors.surface0 : theme.colors.foregroundMuted,
+                        fontSize: textStyles(theme).sizes.tiny,
+                        fontWeight: active ? "700" : "500",
+                      }}
+                    >
+                      {option === "here" ? "Here" : option === "main" ? "Main" : "Everywhere"}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
-          ) : null}
+          </View>
         </>
       ) : (
         <>

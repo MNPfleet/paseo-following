@@ -123,9 +123,9 @@ Interactive agent chats get one compact, read-only footer item:
   recent page; `rewind` is applied locally. Subscriptions are released when the
   last subscriber unmounts. There is no polling and no server hook.
 - **Following row style:** Compact (default) is a 52px row of avatar rings with
-  initials and status dots, a dashed `+` chip, and an eye/tier pill that opens a
-  Here/Main/Everywhere menu. Detailed shows the labelled chips with a segmented
-  tier control. The **Open agent chip** setting keeps an open agent's chip
+  initials and status dots, a dashed `+` chip, and the Here/Main/Everywhere
+  segmented control directly on the right. Detailed shows the labelled chips
+  with the same segmented tier control. The **Open agent chip** setting keeps an open agent's chip
   Hidden (default) or shows it Filled. Here shows followed agents in this
   workspace, Main shows only pinned agents, and Everywhere shows all of them;
   pinned agents are not
