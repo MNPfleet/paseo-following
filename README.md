@@ -219,9 +219,12 @@ npm run typecheck
 npm test
 ```
 
-Tests use Node's test runner via `tsx` and cover the parser, alias resolution,
-receipt formatting, routing handler states, the client command's error
-surfacing, the real SDK wiring in `server/entry.ts`, and the routing log.
+Tests use Node's test runner via `tsx`. Alongside the per-module tests, a named
+regression suite (`client/regression.test.ts` and
+`server/routing-regression.test.ts`) asserts each shipped feature still works:
+parsing and limits, alias resolution, receipt wording, pending-before-send,
+picker/footer models, Skim annotation, reply/read-aloud states, settings,
+prefill default, and To pill sections.
 
 ## Trying it locally
 
