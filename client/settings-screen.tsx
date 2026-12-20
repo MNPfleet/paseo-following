@@ -83,6 +83,7 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
               value={values.defaultFollowingTier}
               options={[
                 { value: "here", label: "Here" },
+                { value: "main", label: "Main" },
                 { value: "everywhere", label: "Everywhere" },
               ]}
               onValueChange={(defaultFollowingTier) => patch({ defaultFollowingTier })}

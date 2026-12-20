@@ -3,6 +3,9 @@ import { z } from "zod";
 
 export const PICKER_SETTINGS_ID = "to-router-picker";
 
+export const FOLLOWING_TIERS = ["here", "main", "everywhere"] as const;
+export type FollowingTier = (typeof FOLLOWING_TIERS)[number];
+
 export const PickerSettingsSchema = z.object({
   /** workspaceId -> the agentId last picked from the target picker there. */
   lastPickedByWorkspace: z.record(z.string(), z.string()).default({}),
@@ -14,12 +17,12 @@ export const PickerSettingsSchema = z.object({
   speechVoice: z.string().nullable().default(null),
   /** workspaceId -> ids of inline footer cards left open. */
   footerOpenAgentIdsByWorkspace: z.record(z.string(), z.array(z.string())).default({}),
-  /** workspaceId -> Here (this workspace) or Everywhere (all followed agents). */
-  followingTierByWorkspace: z.record(z.string(), z.enum(["here", "everywhere"])).default({}),
+  /** workspaceId -> Here (this workspace), Main (pins), or Everywhere (all followed). */
+  followingTierByWorkspace: z.record(z.string(), z.enum(FOLLOWING_TIERS)).default({}),
   /** Pre-fill "/to " when a card opens and the composer is empty. */
   prefillOnCardOpen: z.boolean().default(false),
   /** Tier used for workspaces without their own Here/Everywhere choice. */
-  defaultFollowingTier: z.enum(["here", "everywhere"]).default("here"),
+  defaultFollowingTier: z.enum(FOLLOWING_TIERS).default("here"),
   /** Show closed agents in the pickers instead of hiding them. */
   includeClosedInPickers: z.boolean().default(false),
   /** Suggested agents in the To pill (1-5). */
@@ -112,8 +115,6 @@ export function withOpenAgentIds(
     },
   };
 }
-
-export type FollowingTier = "here" | "everywhere";
 
 export function followingTierFor(values: PickerSettingsValues, workspaceId: string): FollowingTier {
   return values.followingTierByWorkspace[workspaceId] ?? values.defaultFollowingTier;

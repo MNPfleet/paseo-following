@@ -204,24 +204,30 @@ test("the header pill maps each live status honestly", () => {
   assert.equal(mapAgentStatusPill(null).label, "Unknown");
 });
 
-test("Here vs Everywhere filters the followed agents", () => {
+test("Here, Main, and Everywhere filter the followed agents", () => {
   const followed = [
     agent("a1", { workspaceId: "w1" }),
     agent("a2", { workspaceId: "w2" }),
   ];
-  assert.deepEqual(filterFollowedByTier(followed, "w1", "here").map((a) => a.id), ["a1"]);
-  assert.deepEqual(filterFollowedByTier(followed, "w1", "everywhere").map((a) => a.id), [
+  assert.deepEqual(filterFollowedByTier(followed, "w1", "here", ["a2"]).map((a) => a.id), ["a1"]);
+  assert.deepEqual(filterFollowedByTier(followed, "w1", "main", ["a2"]).map((a) => a.id), ["a2"]);
+  assert.deepEqual(filterFollowedByTier(followed, "w1", "main", ["a1", "a2"]).map((a) => a.id), [
+    "a1",
+    "a2",
+  ]);
+  assert.deepEqual(filterFollowedByTier(followed, "w1", "everywhere", ["a2"]).map((a) => a.id), [
     "a1",
     "a2",
   ]);
 });
 
-test("another workspace's avatar is dashed only in Everywhere", () => {
+test("another workspace's avatar is dashed in Main and Everywhere", () => {
   const here = agent("a1", { workspaceId: "w1" });
   const there = agent("a2", { workspaceId: "w2" });
   assert.equal(avatarRingFor(here, "w1", "here"), "solid");
   assert.equal(avatarRingFor(there, "w1", "here"), "solid");
-  assert.equal(avatarRingFor(here, "w1", "everywhere"), "solid");
+  assert.equal(avatarRingFor(here, "w1", "main"), "solid");
+  assert.equal(avatarRingFor(there, "w1", "main"), "dashed");
   assert.equal(avatarRingFor(there, "w1", "everywhere"), "dashed");
 });
 

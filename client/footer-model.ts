@@ -216,7 +216,7 @@ export function avatarRingFor(
   currentWorkspaceId: string,
   tier: FollowingTier,
 ): "solid" | "dashed" {
-  return tier === "everywhere" && agent.workspaceId !== currentWorkspaceId
+  return tier !== "here" && agent.workspaceId !== currentWorkspaceId
     ? "dashed"
     : "solid";
 }
@@ -225,10 +225,15 @@ export function filterFollowedByTier(
   followed: readonly AliasAgent[],
   currentWorkspaceId: string,
   tier: FollowingTier,
+  pinnedAgentIds: readonly string[] = [],
 ): AliasAgent[] {
-  return tier === "here"
-    ? followed.filter((agent) => agent.workspaceId === currentWorkspaceId)
-    : [...followed];
+  if (tier === "here") {
+    return followed.filter((agent) => agent.workspaceId === currentWorkspaceId);
+  }
+  if (tier === "main") {
+    return followed.filter((agent) => pinnedAgentIds.includes(agent.id));
+  }
+  return [...followed];
 }
 
 export interface AgentStatusPill {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   applySettingsDataAction,
+  FOLLOWING_TIERS,
   followingTierFor,
   parseQuickReplies,
   isPinned,
@@ -72,6 +73,9 @@ test("the Here/Everywhere tier persists per workspace and defaults to Here", () 
   assert.equal(followingTierFor(everywhere, "w2"), "here");
   const here = withFollowingTier(everywhere, "w1", "here");
   assert.equal(followingTierFor(here, "w1"), "here");
+  const main = withFollowingTier(here, "w1", "main");
+  assert.equal(followingTierFor(main, "w1"), "main");
+  assert.equal(followingTierFor(PickerSettingsSchema.parse(JSON.parse(JSON.stringify(main))), "w1"), "main");
 });
 
 test("prefill on card open defaults off and stays configurable", () => {
@@ -134,4 +138,8 @@ test("data actions clear only their own data and reset restores defaults", () =>
   assert.deepEqual(applySettingsDataAction(values, "clear-last-seen").lastSeenReplyByAgent, {});
   assert.deepEqual(applySettingsDataAction(values, "clear-pins").pinnedAgentIds, []);
   assert.deepEqual(applySettingsDataAction(values, "reset-all"), PickerSettingsSchema.parse({}));
+});
+
+test("the Following control is ordered Here, Main, Everywhere", () => {
+  assert.deepEqual([...FOLLOWING_TIERS], ["here", "main", "everywhere"]);
 });

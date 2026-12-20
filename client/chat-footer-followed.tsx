@@ -7,7 +7,9 @@ import { Pressable, Text, View } from "react-native";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import { agentReplyRpc } from "../shared/contracts";
 import {
+  FOLLOWING_TIERS,
   followingTierFor,
+  type FollowingTier,
   openAgentIdsFor,
   PICKER_SETTINGS_ID,
   pickerSettings,
@@ -105,8 +107,8 @@ export function FollowedAgentsFooter({
     [agentId, pinnedAgentIds, agents],
   );
   const tierAgents = useMemo(
-    () => filterFollowedByTier(resolution.followed, workspaceKey, tier),
-    [resolution.followed, workspaceKey, tier],
+    () => filterFollowedByTier(resolution.followed, workspaceKey, tier, pinnedAgentIds),
+    [resolution.followed, workspaceKey, tier, pinnedAgentIds],
   );
   const pickerSections = useMemo(
     () => multiPickerSections(agents, workspaceKey, agentId, includeClosed),
@@ -235,7 +237,7 @@ export function FollowedAgentsFooter({
   ]);
 
   const setTier = useCallback(
-    (next: "here" | "everywhere") => {
+    (next: FollowingTier) => {
       if (settings.status !== "ready") return;
       void writeSettings({
         revision: settings.revision,
@@ -292,7 +294,7 @@ export function FollowedAgentsFooter({
             borderColor: theme.colors.border,
           }}
         >
-          {(["here", "everywhere"] as const).map((option) => {
+          {FOLLOWING_TIERS.map((option) => {
             const active = tier === option;
             return (
               <Pressable
@@ -312,7 +314,7 @@ export function FollowedAgentsFooter({
                     fontWeight: active ? "700" : "500",
                   }}
                 >
-                  {option === "here" ? "Here" : "Everywhere"}
+                  {option === "here" ? "Here" : option === "main" ? "Main" : "Everywhere"}
                 </Text>
               </Pressable>
             );

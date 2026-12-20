@@ -111,10 +111,11 @@ Interactive agent chats get one compact, read-only footer item:
   `subscription_restored`, `replacement`, and `rewind` trigger a refetch; ordinary
   timeline events append locally. Subscriptions are released on unmount or agent
   change. There is no polling and no server hook.
-- **Compact by default:** the Following row has a Here/Everywhere segmented
+- **Compact by default:** the Following row has a Here/Main/Everywhere segmented
   control (persisted per workspace). Here shows followed agents in this
-  workspace; Everywhere shows all of them, with a dashed avatar ring for agents
-  from another workspace. Chips are 44dp initial avatars with a status dot
+  workspace, Main shows only pinned agents, and Everywhere shows all of them;
+  pinned agents are not excluded from Here or Everywhere. Agents from another
+  workspace get a dashed avatar ring. Chips are 44dp initial avatars with a status dot
   (amber attention, blue working, grey idle/closed, red error) and a two-line
   muted label; the open agent is filled instead of hidden. A chip lights when
   that agent has a reply newer than the stored last-seen marker; tapping the
@@ -154,7 +155,7 @@ Out of scope: reply mirroring into native tabs, LLM calls.
 
 ## Settings
 
-The plugin settings screen groups real options: Following (default Here/Everywhere
+The plugin settings screen groups real options: Following (default Here/Main/Everywhere
 tier, include closed agents), Targets (suggested-agent count 1-5, include
 background agents), Composer (pre-fill `/to ` on card open, off by default),
 Speech (piper voice from the installed list, speech speed), Reply (editable
