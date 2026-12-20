@@ -33,6 +33,8 @@ export const PickerSettingsSchema = z.object({
   prefillOnCardOpen: z.boolean().default(false),
   /** What Full shows: the reply to my last message, or the newest agent reply. */
   fullViewMode: z.enum(["reply-to-last", "latest"]).default("reply-to-last"),
+  /** Compact = avatar-only row with a tier menu; Detailed = labelled chips + segmented tiers. */
+  followingRowStyle: z.enum(["compact", "detailed"]).default("compact"),
   /** Close an open card after this much inactivity. */
   cardIdleTimeout: z.enum(CARD_IDLE_TIMEOUTS).default("2m"),
   /** Tier used for workspaces without their own Here/Everywhere choice. */

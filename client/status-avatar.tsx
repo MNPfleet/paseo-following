@@ -51,6 +51,7 @@ export function StatusAvatar({
   lit = false,
   filled = false,
   ringStyle = "solid",
+  ringColor,
   size = 30,
 }: {
   tone: CardStatusTone;
@@ -60,6 +61,7 @@ export function StatusAvatar({
   lit?: boolean;
   filled?: boolean;
   ringStyle?: "solid" | "dashed";
+  ringColor?: string;
   size?: number;
 }) {
   return (
@@ -77,7 +79,7 @@ export function StatusAvatar({
             : theme.colors.surface2,
         borderWidth: 2,
         borderStyle: ringStyle,
-        borderColor: lit ? theme.colors.accent : theme.colors.border,
+        borderColor: ringColor ?? (lit ? theme.colors.accent : theme.colors.border),
       }}
     >
       <Text

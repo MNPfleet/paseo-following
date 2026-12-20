@@ -193,6 +193,57 @@ export function hasUnreadReply(
   return (Date.parse(latest) || 0) > (Date.parse(lastSeen) || 0);
 }
 
+export type RingTone = "success" | "active" | "warning" | "danger" | "muted";
+
+/** The compact chip's ring: idle green, working blue, attention amber, error red, closed muted. */
+export function ringToneForAgent(agent: {
+  status?: string;
+  requiresAttention?: boolean;
+}): RingTone {
+  if (agent.status === "closed") return "muted";
+  if (agent.requiresAttention) return "warning";
+  if (agent.status === "running" || agent.status === "initializing") return "active";
+  if (agent.status === "error") return "danger";
+  if (agent.status === "idle") return "success";
+  return "muted";
+}
+
+export function cardToneForRing(tone: RingTone): CardStatusTone {
+  return tone === "active" ? "active" : tone;
+}
+
+export interface CompactChipWindow {
+  visible: AliasAgent[];
+  overflow: number;
+}
+
+/** The compact row keeps a bounded number of avatars and summarises the rest. */
+export function compactChipWindow(
+  agents: readonly AliasAgent[],
+  cap = 6,
+): CompactChipWindow {
+  return {
+    visible: agents.slice(0, cap),
+    overflow: Math.max(0, agents.length - cap),
+  };
+}
+
+export const FOLLOWING_TIER_LABELS: Record<FollowingTier, string> = {
+  here: "Here",
+  main: "Main",
+  everywhere: "Everywhere",
+};
+
+export function tierMenuItems(
+  current: FollowingTier,
+): Array<{ tier: FollowingTier; label: string; selected: boolean }> {
+  return (["here", "main", "everywhere"] as const).map((tier) => ({
+    tier,
+    label: FOLLOWING_TIER_LABELS[tier],
+    selected: tier === current,
+  }));
+}
+
 export type ChipDotTone = "attention" | "working" | "idle" | "error";
 
 /** The chip's tiny dot: attention amber, running blue, idle/closed grey, error red. */

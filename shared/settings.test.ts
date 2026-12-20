@@ -143,3 +143,12 @@ test("data actions clear only their own data and reset restores defaults", () =>
 test("the Following control is ordered Here, Main, Everywhere", () => {
   assert.deepEqual([...FOLLOWING_TIERS], ["here", "main", "everywhere"]);
 });
+
+test("Following row style defaults to Compact and round-trips Detailed", () => {
+  assert.equal(PickerSettingsSchema.parse({}).followingRowStyle, "compact");
+  assert.equal(
+    PickerSettingsSchema.parse(JSON.parse(JSON.stringify({ followingRowStyle: "detailed" })))
+      .followingRowStyle,
+    "detailed",
+  );
+});

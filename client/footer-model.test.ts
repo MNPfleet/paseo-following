@@ -15,6 +15,9 @@ import {
   latestAgentReplyTimestamp,
   longPressChip,
   mapAgentStatus,
+  compactChipWindow,
+  ringToneForAgent,
+  tierMenuItems,
   timelineMessages,
   mapAgentStatusPill,
   pressChip,
@@ -273,4 +276,27 @@ test("Full shows one message: the reply after my last message, or the latest", (
   const withReply = [...messages, { id: "a4", role: "agent" as const, speaker: "Ellis", text: "third reply", timestamp: "7" }];
   assert.equal(fullViewMessage(withReply, "reply-to-last")?.id, "a4");
   assert.equal(fullViewMessage([messages[1], messages[3]], "reply-to-last")?.id, "a2");
+});
+
+test("compact ring tones follow status, with closed muted", () => {
+  assert.equal(ringToneForAgent({ status: "idle" }), "success");
+  assert.equal(ringToneForAgent({ status: "running" }), "active");
+  assert.equal(ringToneForAgent({ status: "idle", requiresAttention: true }), "warning");
+  assert.equal(ringToneForAgent({ status: "error" }), "danger");
+  assert.equal(ringToneForAgent({ status: "closed" }), "muted");
+});
+
+test("compact chip window caps and counts overflow", () => {
+  const agents = Array.from({ length: 8 }, (_, index) => agent(`a${index}`));
+  const window = compactChipWindow(agents, 6);
+  assert.equal(window.visible.length, 6);
+  assert.equal(window.overflow, 2);
+});
+
+test("tier menu labels are ordered and mark the current tier", () => {
+  assert.deepEqual(tierMenuItems("main"), [
+    { tier: "here", label: "Here", selected: false },
+    { tier: "main", label: "Main", selected: true },
+    { tier: "everywhere", label: "Everywhere", selected: false },
+  ]);
 });

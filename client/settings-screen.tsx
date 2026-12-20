@@ -88,6 +88,16 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
               ]}
               onValueChange={(defaultFollowingTier) => patch({ defaultFollowingTier })}
             />
+            <SettingsSelect
+              label="Following row style"
+              hint="Compact shows avatar rings and a tier menu; Detailed shows labels and segmented tiers."
+              value={values.followingRowStyle}
+              options={[
+                { value: "compact", label: "Compact" },
+                { value: "detailed", label: "Detailed" },
+              ]}
+              onValueChange={(followingRowStyle) => patch({ followingRowStyle })}
+            />
             <SettingsSwitch
               label="Include closed agents in pickers"
               hint="Closed agents otherwise stay out of every picker."

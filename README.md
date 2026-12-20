@@ -122,13 +122,13 @@ Interactive agent chats get one compact, read-only footer item:
   drops idle agents. `subscription_restored` and `replacement` refetch a small
   recent page; `rewind` is applied locally. Subscriptions are released when the
   last subscriber unmounts. There is no polling and no server hook.
-- **Compact by default:** the Following row has a Here/Main/Everywhere segmented
-  control (persisted per workspace). Here shows followed agents in this
-  workspace, Main shows only pinned agents, and Everywhere shows all of them;
-  pinned agents are not excluded from Here or Everywhere. Agents from another
-  workspace get a dashed avatar ring. Chips are 44dp initial avatars with a status dot
-  (amber attention, blue working, grey idle/closed, red error) and a two-line
-  muted label; the open agent is filled instead of hidden. A chip lights when
+- **Following row style:** Compact (default) is a 52px row of avatar rings with
+  initials and status dots, a dashed `+` chip, and an eye/tier pill that opens a
+  Here/Main/Everywhere menu. Detailed shows the labelled chips with a segmented
+  tier control. Here shows followed agents in this workspace, Main shows only
+  pinned agents, and Everywhere shows all of them; pinned agents are not
+  excluded from Here or Everywhere. Agents from another workspace get a dashed
+  avatar ring. A chip lights when
   that agent has a reply newer than the stored last-seen marker; tapping the
   chip (or opening the agent) clears it. Tapping opens exactly one card
   (replacing any other); long-pressing a second adds it alongside, up to two,
@@ -170,7 +170,7 @@ Out of scope: reply mirroring into native tabs, LLM calls.
 ## Settings
 
 The plugin settings screen groups real options: Following (default Here/Main/Everywhere
-tier, include closed agents), Targets (suggested-agent count 1-5, include
+tier, row style Compact or Detailed, include closed agents), Targets (suggested-agent count 1-5, include
 background agents), Composer (Full view mode, pre-fill `/to ` on card open, off
 by default, card auto-close timeout defaulting to 2 minutes),
 Speech (piper voice from the installed list, speech speed), Reply (editable

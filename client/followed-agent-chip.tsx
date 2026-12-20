@@ -7,13 +7,15 @@ import type { FollowingTier } from "../shared/settings";
 import {
   agentInitials,
   avatarRingFor,
+  cardToneForRing,
   chipDotTone,
   hasUnreadReply,
   latestAgentReplyTimestamp,
   mapAgentStatus,
+  ringToneForAgent,
   type CardStatusTone,
 } from "./footer-model";
-import { StatusAvatar } from "./status-avatar";
+import { StatusAvatar, toneColor } from "./status-avatar";
 import { useTimelineTail } from "./use-timeline-tail";
 import { textStyles } from "./text-styles";
 
@@ -34,6 +36,7 @@ export const FollowedAgentChip = memo(function FollowedAgentChip({
   onPress,
   onLongPress,
   onSeen,
+  compact = false,
 }: {
   agent: AliasAgent;
   currentWorkspaceId: string;
@@ -44,6 +47,7 @@ export const FollowedAgentChip = memo(function FollowedAgentChip({
   onPress(agentId: string): void;
   onLongPress(agentId: string): void;
   onSeen(agentId: string, timestamp: string): void;
+  compact?: boolean;
 }) {
   const live = useAgent(agent.id, (snapshot) => ({
     status: snapshot.status,
@@ -54,6 +58,7 @@ export const FollowedAgentChip = memo(function FollowedAgentChip({
   const name = agent.title?.trim() || agent.id;
   const status = mapAgentStatus(live ?? agent);
   const unread = hasUnreadReply(entries, lastSeen, name);
+  const ringTone = ringToneForAgent(live ?? agent);
 
   return (
     <Pressable
@@ -65,28 +70,31 @@ export const FollowedAgentChip = memo(function FollowedAgentChip({
       }}
       onLongPress={() => onLongPress(agent.id)}
       delayLongPress={450}
-      style={{ width: 68, alignItems: "center", gap: 2 }}
+      style={{ width: compact ? 32 : 68, alignItems: "center", gap: 2 }}
     >
       <StatusAvatar
         tone={status.tone}
-        dotTone={dotTone(chipDotTone(live ?? agent))}
+        dotTone={compact ? (unread ? "active" : cardToneForRing(ringTone)) : dotTone(chipDotTone(live ?? agent))}
         theme={theme}
-        label={agentInitials(name)}
+        label={compact ? agentInitials(name).slice(0, 1) : agentInitials(name)}
         lit={unread}
         filled={open}
         ringStyle={avatarRingFor(agent, currentWorkspaceId, tier)}
-        size={44}
+        ringColor={compact ? toneColor(cardToneForRing(ringTone), theme.colors) : undefined}
+        size={compact ? 30 : 44}
       />
-      <Text
-        numberOfLines={2}
-        style={{
-          color: open ? theme.colors.foreground : theme.colors.foregroundMuted,
-          fontSize: textStyles(theme).sizes.small,
-          textAlign: "center",
-        }}
-      >
-        {name}
-      </Text>
+      {compact ? null : (
+        <Text
+          numberOfLines={2}
+          style={{
+            color: open ? theme.colors.foreground : theme.colors.foregroundMuted,
+            fontSize: textStyles(theme).sizes.small,
+            textAlign: "center",
+          }}
+        >
+          {name}
+        </Text>
+      )}
     </Pressable>
   );
 });

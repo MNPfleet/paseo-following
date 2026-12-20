@@ -22,11 +22,14 @@ import {
 } from "../shared/settings";
 import {
   closeExpandedCard,
+  compactChipWindow,
   filterFollowedByTier,
+  FOLLOWING_TIER_LABELS,
   mapAgentStatus,
   longPressChip,
   pressChip,
   resolveFollowedAgents,
+  tierMenuItems,
 } from "./footer-model";
 import { footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
@@ -77,6 +80,7 @@ export function FollowedAgentsFooter({
   const [broadcastRows, setBroadcastRows] = useState<BroadcastResultRow[]>([]);
   const sendToAgent = useRpc(agentReplyRpc);
   const [expandedAgentIds, setExpandedAgentIds] = useState<string[]>([]);
+  const [tierMenuOpen, setTierMenuOpen] = useState(false);
 
   useEffect(() => {
     void Promise.all([
@@ -112,6 +116,9 @@ export function FollowedAgentsFooter({
     () => filterFollowedByTier(resolution.followed, workspaceKey, tier, pinnedAgentIds),
     [resolution.followed, workspaceKey, tier, pinnedAgentIds],
   );
+  const compactWindow = useMemo(() => compactChipWindow(tierAgents, 6), [tierAgents]);
+  const followingRowStyle =
+    settings.status === "ready" ? settings.values.followingRowStyle : "compact";
   const pickerSections = useMemo(
     () => multiPickerSections(agents, workspaceKey, agentId, includeClosed),
     [agents, workspaceKey, agentId, includeClosed],
@@ -309,6 +316,123 @@ export function FollowedAgentsFooter({
         overflow: "hidden",
       }}
     >
+      {followingRowStyle === "compact" ? (
+        <>
+          <View style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={{ gap: 6, alignItems: "center" }}
+            >
+              {compactWindow.visible.map((agent) => (
+                <FollowedAgentChip
+                  key={agent.id}
+                  agent={agent}
+                  currentWorkspaceId={workspaceKey}
+                  tier={tier}
+                  open={expandedAgentIds.includes(agent.id)}
+                  lastSeen={lastSeenByAgent[agent.id] ?? null}
+                  theme={theme}
+                  onPress={openChip}
+                  onLongPress={addChip}
+                  onSeen={markSeen}
+                  compact
+                />
+              ))}
+              {compactWindow.overflow > 0 ? (
+                <Pressable
+                  onPress={() => setTier("everywhere")}
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>
+                    +{compactWindow.overflow}
+                  </Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={() => setSheetMode((current) => (current === "quick" ? null : "quick"))}
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 15,
+                  borderWidth: 1,
+                  borderStyle: "dashed",
+                  borderColor: theme.colors.border,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={{ color: theme.colors.foregroundMuted }}>+</Text>
+              </Pressable>
+            </ScrollView>
+            <Pressable
+              onPress={() => setTierMenuOpen((current) => !current)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 3,
+                paddingVertical: 5,
+                paddingHorizontal: 8,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surface2,
+              }}
+            >
+              <Icon name="Eye" size={11} color={theme.colors.foregroundMuted} />
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>
+                {FOLLOWING_TIER_LABELS[tier]}
+              </Text>
+              <Icon name="ChevronDown" size={11} color={theme.colors.foregroundMuted} />
+            </Pressable>
+          </View>
+          {tierMenuOpen ? (
+            <View
+              style={{
+                alignSelf: "flex-end",
+                minWidth: 120,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surface2,
+                paddingVertical: 2,
+              }}
+            >
+              {tierMenuItems(tier).map((item) => (
+                <Pressable
+                  key={item.tier}
+                  onPress={() => {
+                    setTier(item.tier);
+                    setTierMenuOpen(false);
+                  }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    paddingVertical: 6,
+                    paddingHorizontal: 9,
+                  }}
+                >
+                  <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.caption, flex: 1 }}>
+                    {item.label}
+                  </Text>
+                  {item.selected ? <Icon name="Check" size={11} color={theme.colors.accent} /> : null}
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </>
+      ) : (
+        <>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.caption, fontWeight: "600", flex: 1 }}>
           Following
@@ -386,6 +510,8 @@ export function FollowedAgentsFooter({
               <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>Add</Text>
             </Pressable>
           </ScrollView>
+        </>
+      )}
           {expandedAgentIds.map((expandedAgentId) => (
             <FollowedAgentCard
               key={expandedAgentId}
