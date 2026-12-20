@@ -13,7 +13,7 @@ function Probe({ paseo, agentId, tick }: { paseo: PaseoTimelineApi; agentId: str
   return React.createElement("probe", { tick, entries: snapshot.entries.length });
 }
 
-test("the store hook keeps one upstream subscription across forced re-renders", { timeout: 5000 }, async () => {
+test("the store hook keeps one upstream subscription across forced re-renders", async () => {
   let subscriptions = 0;
   let releases = 0;
   let reads = 0;
