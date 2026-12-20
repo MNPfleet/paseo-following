@@ -3,8 +3,11 @@ import { test } from "node:test";
 import {
   clearSelectedTarget,
   getSelectedTarget,
+  getSelectedTargets,
   setSelectedTarget,
+  setSelectedTargets,
   subscribeSelectedTarget,
+  toggleSelectedTarget,
   type SelectedTarget,
 } from "./target-selection";
 
@@ -27,6 +30,19 @@ test("picker selection is per agent, readable, and clearable", () => {
   assert.equal(getSelectedTarget("me"), null);
   assert.equal(getSelectedTarget("other")?.name, "Other");
   clearSelectedTarget("other");
+});
+
+test("multiple targets are kept together and toggle individually", () => {
+  const builder = { ...ellis, id: "a4", name: "Builder" };
+  setSelectedTargets("me", [ellis, builder]);
+  assert.deepEqual(getSelectedTargets("me").map((target) => target.id), ["a2", "a4"]);
+  assert.equal(getSelectedTarget("me")?.id, "a2");
+
+  toggleSelectedTarget("me", ellis);
+  assert.deepEqual(getSelectedTargets("me").map((target) => target.id), ["a4"]);
+  toggleSelectedTarget("me", ellis);
+  assert.deepEqual(getSelectedTargets("me").map((target) => target.id), ["a4", "a2"]);
+  clearSelectedTarget("me");
 });
 
 test("picker selection notifies only its agent's subscribers", () => {

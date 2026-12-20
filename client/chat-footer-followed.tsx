@@ -1,8 +1,8 @@
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
-import { useAgent, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
+import { useAgent, useComposers, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { settingsRpc } from "@getpaseo/plugin";
 import { Icon, Modal, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import { agentReplyRpc } from "../shared/contracts";
@@ -39,6 +39,10 @@ import {
   type QuickSelect,
 } from "./multi-picker-model";
 import { StatusAvatar } from "./status-avatar";
+import { setFollowingChipCount } from "./following-presence";
+import { subscribeMultiPickerRequest, takeMultiPickerRequest } from "./multi-picker-request";
+import { setSelectedTarget } from "./target-selection";
+import { prefillDecision } from "./to-pill-model";
 
 export function FollowedAgentsFooter({
   agentId,
@@ -99,6 +103,45 @@ export function FollowedAgentsFooter({
   const expandedAgents = expandedAgentIds
     .map((id) => tierAgents.find((agent) => agent.id === id))
     .filter((agent): agent is AliasAgent => Boolean(agent));
+
+  const composers = useComposers({ agentId });
+  const composer = composers[0] ?? null;
+  const prefillOnCardOpen =
+    settings.status === "ready" ? settings.values.prefillOnCardOpen : true;
+  const previousOpenIds = useRef<string[]>([]);
+
+  useEffect(() => {
+    setFollowingChipCount(agentId, tierAgents.length);
+    return () => setFollowingChipCount(agentId, 0);
+  }, [agentId, tierAgents.length]);
+
+  useEffect(
+    () =>
+      subscribeMultiPickerRequest(() => {
+        if (takeMultiPickerRequest() === agentId) setPickerOpen(true);
+      }),
+    [agentId],
+  );
+
+  useEffect(() => {
+    const previous = previousOpenIds.current;
+    previousOpenIds.current = expandedAgentIds;
+    const newlyOpened = expandedAgentIds.filter((id) => !previous.includes(id));
+    const openedId = newlyOpened[newlyOpened.length - 1];
+    if (!openedId) return;
+    const opened = resolution.followed.find((agent) => agent.id === openedId);
+    if (!opened) return;
+    setSelectedTarget(agentId, {
+      id: opened.id,
+      name: opened.title?.trim() || opened.id,
+      status: opened.status,
+      workspaceId: opened.workspaceId ?? null,
+      workspaceName: opened.workspaceName ?? null,
+    });
+    if (composer && prefillDecision(prefillOnCardOpen, composer.prompt)) {
+      composer.setPrompt("/to ");
+    }
+  }, [expandedAgentIds, resolution.followed, agentId, composer, prefillOnCardOpen]);
 
   const togglePin = useCallback(
     (targetId: string, pinned: boolean) => {

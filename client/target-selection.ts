@@ -4,25 +4,45 @@ export interface SelectedTarget extends AgentReference {
   status: string;
 }
 
-const selections = new Map<string, SelectedTarget>();
+const EMPTY: readonly SelectedTarget[] = [];
+const selections = new Map<string, SelectedTarget[]>();
 const listeners = new Map<string, Set<() => void>>();
 
-/** The target chosen in the composer picker for one agent's composer, if any. */
-export function getSelectedTarget(agentId: string): SelectedTarget | null {
-  return selections.get(agentId) ?? null;
-}
-
-export function setSelectedTarget(agentId: string, target: SelectedTarget | null): void {
-  if (target) {
-    selections.set(agentId, target);
-  } else {
-    selections.delete(agentId);
-  }
+function notify(agentId: string) {
   for (const listener of listeners.get(agentId) ?? []) listener();
 }
 
+export function getSelectedTargets(agentId: string): readonly SelectedTarget[] {
+  return selections.get(agentId) ?? EMPTY;
+}
+
+/** The first selected target, for single-target consumers such as /to. */
+export function getSelectedTarget(agentId: string): SelectedTarget | null {
+  return getSelectedTargets(agentId)[0] ?? null;
+}
+
+export function setSelectedTargets(agentId: string, targets: readonly SelectedTarget[]): void {
+  if (targets.length === 0) selections.delete(agentId);
+  else selections.set(agentId, [...targets]);
+  notify(agentId);
+}
+
+export function setSelectedTarget(agentId: string, target: SelectedTarget | null): void {
+  setSelectedTargets(agentId, target ? [target] : []);
+}
+
+export function toggleSelectedTarget(agentId: string, target: SelectedTarget): void {
+  const current = getSelectedTargets(agentId);
+  setSelectedTargets(
+    agentId,
+    current.some((candidate) => candidate.id === target.id)
+      ? current.filter((candidate) => candidate.id !== target.id)
+      : [...current, target],
+  );
+}
+
 export function clearSelectedTarget(agentId: string): void {
-  setSelectedTarget(agentId, null);
+  setSelectedTargets(agentId, []);
 }
 
 export function subscribeSelectedTarget(agentId: string, listener: () => void): () => void {

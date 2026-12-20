@@ -63,6 +63,28 @@ An explicit one-shot slash command that hands a message to another agent:
 Out of scope for this milestone: `@agent` interception, reply mirroring,
 cross-host delivery, LLM calls.
 
+## To pill quick entry
+
+The `To:` pill shows when there is no target and the Following row has no other
+agent chips; once a target is selected it reads `To: <name>` or `To: N agents`
+and opens the same popover to change or clear it. The popover is a faster entry
+point, not a replacement for the full picker:
+
+- **Suggested** lists up to three agents, current workspace first, then idle,
+  then most recently active, each with a status dot, name, and a
+  `<role or kind> · <workspace> · idle 4m` subtitle. Rows are multi-select with
+a checkmark.
+- **All idle here** selects every idle agent in this workspace;
+  **All agents (N) ›** opens the full multi-select sheet.
+- The bottom row shows the current selection, a `⇄` swap that cycles to the
+  next suggestion, a message field, and Send. Send queues the message to each
+  selected agent separately, so their contexts stay isolated.
+
+Opening a card selects that agent as the target. With the
+`prefillOnCardOpen` setting (default on), an empty composer is pre-filled with
+`/to ` so only the message remains; existing text is never overwritten, and
+closing the card or clearing the target leaves typed text alone.
+
 ## Per-agent footer cards
 
 Interactive agent chats get one compact, read-only footer item:
@@ -152,6 +174,9 @@ client/command.ts       slash command contribution
 client/route-target-pill.tsx  target picker pill and searchable popover
 client/picker-model.ts  pure picker filtering, dedup grouping, and row ordering
 client/target-selection.ts    per-agent selected target state
+client/to-pill-model.ts       pure To pill visibility, suggestions, swap, and prefill decisions
+client/following-presence.ts  Following chip count shared with the To pill
+client/multi-picker-request.ts opens the full multi-select sheet from the To popover
 client/route-receipt.tsx timeline renderer
 client/chat-footer-followed.tsx  footer shell, inline follow picker, and settings writes
 client/followed-agent-card.tsx  read-only agent card with summary and read-aloud

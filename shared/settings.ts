@@ -16,6 +16,8 @@ export const PickerSettingsSchema = z.object({
   footerOpenAgentIdsByWorkspace: z.record(z.string(), z.array(z.string())).default({}),
   /** workspaceId -> Here (this workspace) or Everywhere (all followed agents). */
   followingTierByWorkspace: z.record(z.string(), z.enum(["here", "everywhere"])).default({}),
+  /** Pre-fill "/to " when a card opens and the composer is empty. */
+  prefillOnCardOpen: z.boolean().default(true),
 });
 export type PickerSettingsValues = z.infer<typeof PickerSettingsSchema>;
 
