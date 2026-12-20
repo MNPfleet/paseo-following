@@ -314,6 +314,7 @@ export function FollowedAgentsFooter({
               fromAgentId={agentId}
               hostId={host.id}
               maxHeight={cardMaxHeight(expandedAgents.length)}
+              fullMaxHeight={cardMaxHeight(expandedAgents.length, true)}
               theme={theme}
               pinned={pinnedAgentIds.includes(expandedAgent.id)}
               onTogglePin={togglePin}

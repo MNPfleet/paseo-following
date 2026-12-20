@@ -90,6 +90,7 @@ export function FollowedAgentCard({
   hostId,
   theme,
   maxHeight,
+  fullMaxHeight,
   pinned,
   onTogglePin,
   onCollapse,
@@ -102,6 +103,7 @@ export function FollowedAgentCard({
   hostId: string;
   theme: PluginChatFooterItemProps["theme"];
   maxHeight: number;
+  fullMaxHeight: number;
   pinned: boolean;
   onTogglePin(agentId: string, pinned: boolean): void;
   onCollapse?: () => void;
@@ -132,7 +134,12 @@ export function FollowedAgentCard({
     () => timelineMessages(entries, agent.title ?? agent.id),
     [entries, agent.title, agent.id],
   );
-  const middleHeight = middleMaxHeight(maxHeight, replyRowVisible(replyState), view.menuOpen);
+  const effectiveMaxHeight = view.mode === "full" ? fullMaxHeight : maxHeight;
+  const middleHeight = middleMaxHeight(
+    effectiveMaxHeight,
+    replyRowVisible(replyState),
+    view.menuOpen,
+  );
   const content = useMemo(() => cardContentFor(view.mode, cardMessages), [view.mode, cardMessages]);
   const reply = useMemo(
     () => [...cardMessages].reverse().find((message) => message.role === "agent") ?? null,
@@ -219,7 +226,7 @@ export function FollowedAgentCard({
         padding: 10,
         gap: 6,
         backgroundColor: theme.colors.surface1,
-        maxHeight,
+        maxHeight: effectiveMaxHeight,
         overflow: "hidden",
       }}
     >
