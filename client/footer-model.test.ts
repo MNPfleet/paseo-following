@@ -8,6 +8,7 @@ import {
   avatarRingFor,
   chipDotTone,
   filterFollowedByTier,
+  fullViewMessage,
   closeExpandedCard,
   footerPickerOptions,
   hasUnreadReply,
@@ -256,4 +257,20 @@ test("streaming assistant fragments merge by stable message id in daemon order",
     ["m1", "Hello world"],
     ["m2", "next"],
   ]);
+});
+
+test("Full shows one message: the reply after my last message, or the latest", () => {
+  const messages = [
+    { id: "u1", role: "captain" as const, speaker: "Captain", text: "first ask", timestamp: "1" },
+    { id: "a1", role: "agent" as const, speaker: "Ellis", text: "first reply", timestamp: "2" },
+    { id: "u2", role: "captain" as const, speaker: "Captain", text: "second ask", timestamp: "3" },
+    { id: "a2", role: "agent" as const, speaker: "Ellis", text: "second reply", timestamp: "4" },
+    { id: "a3", role: "agent" as const, speaker: "Ellis", text: "follow-up", timestamp: "5" },
+    { id: "u3", role: "captain" as const, speaker: "Captain", text: "third ask", timestamp: "6" },
+  ];
+  assert.equal(fullViewMessage(messages, "reply-to-last"), null);
+  assert.equal(fullViewMessage(messages, "latest")?.id, "a3");
+  const withReply = [...messages, { id: "a4", role: "agent" as const, speaker: "Ellis", text: "third reply", timestamp: "7" }];
+  assert.equal(fullViewMessage(withReply, "reply-to-last")?.id, "a4");
+  assert.equal(fullViewMessage([messages[1], messages[3]], "reply-to-last")?.id, "a2");
 });

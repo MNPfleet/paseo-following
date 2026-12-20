@@ -21,6 +21,8 @@ export const PickerSettingsSchema = z.object({
   followingTierByWorkspace: z.record(z.string(), z.enum(FOLLOWING_TIERS)).default({}),
   /** Pre-fill "/to " when a card opens and the composer is empty. */
   prefillOnCardOpen: z.boolean().default(false),
+  /** What Full shows: the reply to my last message, or the newest agent reply. */
+  fullViewMode: z.enum(["reply-to-last", "latest"]).default("reply-to-last"),
   /** Tier used for workspaces without their own Here/Everywhere choice. */
   defaultFollowingTier: z.enum(FOLLOWING_TIERS).default("here"),
   /** Show closed agents in the pickers instead of hiding them. */

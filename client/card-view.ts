@@ -60,12 +60,16 @@ export interface CardContent<Message> {
   messages: readonly Message[];
 }
 
-/** Skim is summary-only; Full is the complete message list without the summary. */
+/**
+ * Skim is summary-only; Full is the complete text of the messages it is given
+ * (the card hands it exactly one) without the summary.
+ */
 export function cardContentFor<Message>(
   mode: CardMode,
   messages: readonly Message[],
+  fullMessages: readonly Message[] = messages,
 ): CardContent<Message> {
   return mode === "full"
-    ? { showSummary: false, messages }
+    ? { showSummary: false, messages: fullMessages }
     : { showSummary: true, messages: [] };
 }

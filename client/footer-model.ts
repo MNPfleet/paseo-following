@@ -271,6 +271,35 @@ export function latestAgentReply(
   return [...timelineMessages(entries, agentName)].reverse().find((message) => message.role === "agent") ?? null;
 }
 
+export type FullViewMode = "reply-to-last" | "latest";
+
+/**
+ * The one message Full shows. "reply-to-last" finds the captain's most recent
+ * message and returns the last agent message after it; "latest" returns the
+ * newest agent message whatever it answers. With no captain message (or none
+ * after the last one), it falls back to the newest agent message.
+ */
+export function fullViewMessage(
+  messages: readonly ChatMessage[],
+  mode: FullViewMode = "reply-to-last",
+): ChatMessage | null {
+  const agentMessages = messages.filter((message) => message.role === "agent");
+  const latest = agentMessages[agentMessages.length - 1] ?? null;
+  if (mode === "latest") return latest;
+  let boundary = -1;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index].role === "captain") {
+      boundary = index;
+      break;
+    }
+  }
+  if (boundary === -1) return latest;
+  for (let index = messages.length - 1; index > boundary; index -= 1) {
+    if (messages[index].role === "agent") return messages[index];
+  }
+  return null;
+}
+
 export type TimelineEventAction = "refetch" | "append" | "ignore";
 
 /**

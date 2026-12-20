@@ -26,7 +26,7 @@ import {
   type CardMenuActionId,
 } from "./card-view";
 import { annotatedSegmentsCached } from "./annotation-cache";
-import { mapAgentStatusPill, timelineMessages } from "./footer-model";
+import { fullViewMessage, mapAgentStatusPill, timelineMessages, type FullViewMode } from "./footer-model";
 import { formatRelativeTime } from "./picker-model";
 import {
   pressReadAloud,
@@ -97,6 +97,7 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
   onReplySeen,
   playAudio,
   quickReplies,
+  fullViewMode,
 }: {
   agentId: string;
   fromAgentId: string;
@@ -110,6 +111,7 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
   onReplySeen?: (agentId: string, timestamp: string) => void;
   playAudio: PlayAudio;
   quickReplies: readonly string[];
+  fullViewMode: FullViewMode;
 }) {
   const renderSpeech = useRpc(renderSpeechRpc);
   const sendReplyRpc = useRpc(agentReplyRpc);
@@ -151,7 +153,11 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
     replyRowVisible(replyState),
     view.menuOpen,
   );
-  const content = useMemo(() => cardContentFor(view.mode, cardMessages), [view.mode, cardMessages]);
+  const content = useMemo(() => {
+    if (view.mode !== "full") return cardContentFor("skim", cardMessages);
+    const single = fullViewMessage(cardMessages, fullViewMode);
+    return cardContentFor("full", cardMessages, single ? [single] : []);
+  }, [view.mode, cardMessages, fullViewMode]);
   const reply = useMemo(
     () => [...cardMessages].reverse().find((message) => message.role === "agent") ?? null,
     [cardMessages],

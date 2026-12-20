@@ -116,6 +116,16 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
           </SettingsSection>
 
           <SettingsSection title="Composer">
+            <SettingsSelect
+              label="Full view"
+              hint="One message: the reply to your last message, or the latest agent reply."
+              value={values.fullViewMode}
+              options={[
+                { value: "reply-to-last", label: "Reply to my last message" },
+                { value: "latest", label: "Latest message" },
+              ]}
+              onValueChange={(fullViewMode) => patch({ fullViewMode })}
+            />
             <SettingsSwitch
               label="Pre-fill /to when a card opens"
               hint="Only when the composer is empty."

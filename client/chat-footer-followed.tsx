@@ -138,6 +138,8 @@ export function FollowedAgentsFooter({
   const composer = composers[0] ?? null;
   const prefillOnCardOpen =
     settings.status === "ready" ? settings.values.prefillOnCardOpen : false;
+  const fullViewMode =
+    settings.status === "ready" ? settings.values.fullViewMode : "reply-to-last";
   const previousOpenIds = useRef<string[]>([]);
 
   useEffect(() => {
@@ -392,6 +394,7 @@ export function FollowedAgentsFooter({
               onReplySeen={markSeen}
               playAudio={playAudio}
               quickReplies={quickReplies}
+              fullViewMode={fullViewMode}
             />
           ))}
 
