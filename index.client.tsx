@@ -2,6 +2,7 @@ import type {
   PluginChatFooterItemProps,
   PluginClientContext,
 } from "@getpaseo/plugin/client";
+import { useCallback } from "react";
 import { RouteReceipt } from "./client/route-receipt";
 import { registerToCommand } from "./client/command";
 import { ToTargetPill } from "./client/route-target-pill";
@@ -17,12 +18,13 @@ export default function contribute(client: PluginClientContext) {
     Component: ToTargetPill,
   });
   if (typeof client.addChatFooterItem === "function") {
-    const FooterWithAudio = (props: PluginChatFooterItemProps) => (
-      <FollowedAgentsFooter
-        {...props}
-        playAudio={(source) => client.playAudio(source)}
-      />
-    );
+    const FooterWithAudio = (props: PluginChatFooterItemProps) => {
+      const playAudio = useCallback(
+        (source: { base64: string; mimeType: string }) => client.playAudio(source),
+        [],
+      );
+      return <FollowedAgentsFooter {...props} playAudio={playAudio} />;
+    };
     client.addChatFooterItem({ id: "followed-agents", Component: FooterWithAudio });
   }
   client.addSettingsScreen({

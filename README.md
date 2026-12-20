@@ -107,7 +107,9 @@ Interactive agent chats get one compact, read-only footer item:
   editor opens in the fixed region directly
   above the bottom row, focuses its input, and shrinks the middle so no row is cut
   off.
-- **Live reads** go through one shared, ref-counted per-agent timeline store:
+- **Live reads** go through one shared, ref-counted per-agent timeline store
+  with a stable `useSyncExternalStore` handle (covered by a render test that
+  forces re-renders and asserts one subscription and no release):
   cards and chips read the same tail refetch and subscription, warm entries seed
   the first paint, stable message ids merge streaming fragments, and an LRU
   drops idle agents. `subscription_restored` and `replacement` refetch a small

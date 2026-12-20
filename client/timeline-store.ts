@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import type { ChatTimelineEntry } from "./footer-model";
 
 export interface TimelineSubscription {
@@ -298,10 +298,14 @@ export function getTimelineStore(paseo: PaseoTimelineApi): TimelineStore {
 
 export function useTimelineStore(agentId: string, paseo: PaseoTimelineApi) {
   const store = getTimelineStore(paseo);
-  const snapshot = useSyncExternalStore(
-    (listener) => store.subscribe(agentId, listener),
-    () => store.getSnapshot(agentId),
-    () => store.getSnapshot(agentId),
+  const subscribe = useCallback(
+    (listener: () => void) => store.subscribe(agentId, listener),
+    [store, agentId],
   );
+  const getSnapshot = useCallback(
+    () => store.getSnapshot(agentId),
+    [store, agentId],
+  );
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return { store, snapshot };
 }
