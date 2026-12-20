@@ -1,6 +1,6 @@
 # Paseo Following
 
-Paseo Following helps you pursue several ideas in parallel. Each agent keeps its own workspace and context, while one footer in an agent chat lets you follow, read, reply and route between them.
+Paseo Following helps you pursue several ideas in parallel. Each agent keeps its own workspace and context, while one footer in an agent chat lets you follow, read, reply and route between them. It is mobile-first: designed for the Paseo app on phones with a compact chat-footer UI and touch-first chips, cards and pickers, while still running on desktop and web where the same plugin API exists.
 
 ## What it does
 
@@ -19,7 +19,7 @@ Each agent receives only what is addressed to it. Following an agent is read-onl
 
 ## Setup
 
-Requires Paseo 0.21.4 or newer. It runs in Paseo's desktop, web and mobile clients.
+Requires Paseo 0.21.4 or newer. It is designed for the Paseo app on phones and also runs in Paseo's desktop and web clients where the same plugin API exists.
 
 No account or token is needed. Read-aloud is optional and needs piper on the host, plus at least one installed piper voice. The plugin looks for piper on `PATH` or `PIPER_BIN`, and for voices in `PIPER_VOICES_DIR`, `~/.piper-voices`, or `~/.local/share/piper/voices`.
 

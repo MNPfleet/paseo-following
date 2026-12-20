@@ -1,6 +1,9 @@
 # Paseo Agent Router
 
-Explicit routing between Paseo agents.
+Mobile-first following and routing for Paseo agents. Paseo Following is designed
+for the Paseo app on phones: a compact chat-footer UI with touch-first chips,
+cards and pickers. It also runs on desktop and web wherever the same plugin API
+exists.
 
 ## Milestone 1: `/to [<alias>] <message>`
 
