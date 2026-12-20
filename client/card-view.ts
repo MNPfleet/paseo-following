@@ -44,11 +44,8 @@ export function cardViewReducer(state: CardViewState, event: CardViewEvent): Car
     case "set-mode":
       return { ...state, mode: event.mode, touched: true };
     case "toggle-details":
-      return {
-        ...state,
-        mode: state.mode === "skim" ? "full" : "skim",
-        touched: true,
-      };
+      // The first body tap opens Full; later taps leave it alone so scrolling wins.
+      return { ...state, mode: "full", touched: true };
     case "toggle-menu":
       return { ...state, menuOpen: !state.menuOpen };
     case "close-menu":

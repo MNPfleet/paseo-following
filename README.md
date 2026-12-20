@@ -93,10 +93,11 @@ Interactive agent chats get one compact, read-only footer item:
   deterministic local semantic highlights (red-underlined key points, accent
   decisions, amber questions, dimmed plain sentences; fenced code is skipped and
   annotations are cached by message id + content), or the complete fetched
-  message tail unchanged in **Full**. A tap anywhere on the middle body toggles
-  the mode, and the Skim/Full segmented control stays hidden until that first press
-  (then it works too); the tail is fetched once at a generous limit, so switching
-  modes never waits on a new read. The header and
+  message tail unchanged in **Full**. The first tap anywhere on the middle body
+  opens Full and reveals the Skim/Full control; after that, body taps do nothing
+  so the inner list can scroll freely (nested scrolling is enabled on Android),
+  and the control is the way back to Skim. The tail is fetched once at a generous
+  limit, so switching modes never waits on a new read. The header and
   bottom row (wide Reply plus chat and `...`
   buttons) stay fixed; `...` toggles an inline row with Pin/Unpin, Read aloud, and
   Open chat. Only the middle scrolls: Skim keeps the compact card height, while

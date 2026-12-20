@@ -8,9 +8,13 @@ test("Skim is the default, the control starts hidden, and the first press reveal
   const firstPress = cardViewReducer(INITIAL_CARD_VIEW, { type: "toggle-details" });
   assert.equal(firstPress.mode, "full");
   assert.equal(firstPress.touched, true);
-  const backToSkim = cardViewReducer(firstPress, { type: "set-mode", mode: "skim" });
+  const secondPress = cardViewReducer(firstPress, { type: "toggle-details" });
+  assert.equal(secondPress.mode, "full");
+  const backToSkim = cardViewReducer(secondPress, { type: "set-mode", mode: "skim" });
   assert.equal(backToSkim.mode, "skim");
-  assert.equal(backToSkim.touched, true);
+  const backToFull = cardViewReducer(backToSkim, { type: "set-mode", mode: "full" });
+  assert.equal(backToFull.mode, "full");
+  assert.equal(backToFull.touched, true);
 });
 
 test("... toggles the inline action row and hides it on the next tap", () => {

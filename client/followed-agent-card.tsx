@@ -321,8 +321,11 @@ export function FollowedAgentCard({
           ) : null}
 
           <ScrollView
+            nestedScrollEnabled
+            showsVerticalScrollIndicator
+            keyboardShouldPersistTaps="handled"
             style={{ maxHeight: middleHeight }}
-            contentContainerStyle={{ flexGrow: 1, gap: 6 }}
+            contentContainerStyle={{ flexGrow: 1, gap: 6, paddingBottom: 6 }}
           >
             <Pressable
               onPress={() => dispatch({ type: "toggle-details" })}
