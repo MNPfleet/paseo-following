@@ -133,3 +133,20 @@ test("the LRU drops idle agent state after the bound", async () => {
   assert.deepEqual(store.getSnapshot("a1").entries, []);
   un2();
 });
+
+test("getSnapshot keeps the same reference until something changes", async () => {
+  const fake = fakeSource([entry(1, "hello")]);
+  const store = new TimelineStore(fake.source);
+  const missing1 = store.getSnapshot("missing");
+  const missing2 = store.getSnapshot("missing");
+  assert.equal(missing1, missing2);
+
+  const un = store.subscribe("a1", () => {});
+  const before = store.getSnapshot("a1");
+  assert.equal(store.getSnapshot("a1"), before);
+  await flush();
+  const after = store.getSnapshot("a1");
+  assert.notEqual(after, before);
+  assert.equal(store.getSnapshot("a1"), after);
+  un();
+});

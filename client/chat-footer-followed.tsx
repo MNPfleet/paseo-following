@@ -43,6 +43,7 @@ import {
 } from "./multi-picker-model";
 import { StatusAvatar, StatusDot } from "./status-avatar";
 import { setFollowingChipCount } from "./following-presence";
+import { shouldMountSheet, sheetTitle, type SheetMode } from "./sheet-state";
 import { subscribeMultiPickerRequest, takeMultiPickerRequest } from "./multi-picker-request";
 import { setSelectedTarget } from "./target-selection";
 import { prefillDecision, suggestedSubtitle, toPopoverModel } from "./to-pill-model";
@@ -66,7 +67,7 @@ export function FollowedAgentsFooter({
   const includeClosed =
     settings.status === "ready" ? settings.values.includeClosedInPickers : false;
   const [agents, setAgents] = useState<AliasAgent[]>([]);
-  const [sheetMode, setSheetMode] = useState<"quick" | "full" | null>(null);
+  const [sheetMode, setSheetMode] = useState<SheetMode>(null);
   const [quickSelectedIds, setQuickSelectedIds] = useState<string[]>([]);
   const [quickMessage, setQuickMessage] = useState("");
   const [quickResults, setQuickResults] = useState<BroadcastResultRow[]>([]);
@@ -394,10 +395,11 @@ export function FollowedAgentsFooter({
             />
           ))}
 
+      {shouldMountSheet(sheetMode) ? (
       <Modal
-        open={sheetMode !== null}
+        open
         onOpenChange={(open) => setSheetMode(open ? (sheetMode ?? "quick") : null)}
-        title={sheetMode === "full" ? "All agents" : "Quick pick"}
+        title={sheetTitle(sheetMode)}
       >
         <Modal.Content>
           {sheetMode === "quick" ? (
@@ -728,6 +730,7 @@ export function FollowedAgentsFooter({
           )}
         </Modal.Content>
       </Modal>
+      ) : null}
     </View>
   );
 }
