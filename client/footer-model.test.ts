@@ -4,7 +4,10 @@ import type { AliasAgent } from "../shared/resolve";
 import { openAgentIdsFor, PickerSettingsSchema, withOpenAgentIds } from "../shared/settings";
 import { agent } from "../test/agents";
 import {
-  buildFooterChips,
+  agentInitials,
+  avatarRingFor,
+  chipDotTone,
+  filterFollowedByTier,
   closeExpandedCard,
   footerPickerOptions,
   hasUnreadReply,
@@ -16,7 +19,6 @@ import {
   pressFooterToggle,
   resolveFollowedAgents,
   tailMessages,
-  visibleFooterChips,
   type FooterToggleState,
   timelineEntryFromEvent,
   timelineEventAction,
@@ -108,28 +110,6 @@ test("reconnect and replacement events refetch; ordinary timeline events append"
   assert.equal(timelineEntryFromEvent({ event: { type: "replacement" } }, "now"), null);
 });
 
-test("compact chips keep followed order and carry status", () => {
-  const followed = [
-    agent("a1", { title: "Ellis", status: "running" }),
-    agent("a2", { title: "Builder", status: "idle", requiresAttention: true }),
-    ...["a3", "a4", "a5", "a6", "a7"].map((id) => agent(id)),
-  ];
-  const chips = buildFooterChips(followed);
-  assert.deepEqual(chips.map((chip) => chip.agentId), [
-    "a1",
-    "a2",
-    "a3",
-    "a4",
-    "a5",
-    "a6",
-    "a7",
-  ]);
-  assert.equal(chips[0].initial, "E");
-  assert.equal(chips[0].tone, "active");
-  assert.equal(chips[1].attention, true);
-  assert.equal(chips[1].tone, "danger");
-});
-
 test("unread replies are detected from timeline items and last-seen markers", () => {
   const entries = [
     { timestamp: "2026-01-01T00:00:00.000Z", item: { type: "user_message", text: "question" } },
@@ -145,9 +125,7 @@ test("unread replies are detected from timeline items and last-seen markers", ()
 });
 
 test("attention and unseen replies stay independent signals", () => {
-  const [chip] = buildFooterChips([agent("a1", { requiresAttention: true, status: "idle" })]);
-  assert.equal(chip.attention, true);
-  assert.equal(chip.tone, "danger");
+  assert.equal(mapAgentStatus({ requiresAttention: true, status: "idle" }).label, "Needs attention");
   assert.equal(
     hasUnreadReply(
       [{ timestamp: "2026-01-01T00:00:00.000Z", item: { type: "assistant_message", text: "hi" } }],
@@ -195,38 +173,6 @@ test("footer toggle and inline cards never fight each other", () => {
   });
 });
 
-test("every open agent's chip hides and returns when its card closes", () => {
-  const chips = buildFooterChips([agent("a1"), agent("a2"), agent("a3")]);
-  let state: FooterToggleState = { mode: "compact", expandedAgentIds: [] };
-  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentIds).map((c) => c.agentId), [
-    "a1",
-    "a2",
-    "a3",
-  ]);
-
-  state = pressChip(state, "a1");
-  state = longPressChip(state, "a2");
-  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentIds).map((c) => c.agentId), [
-    "a3",
-  ]);
-
-  state = closeExpandedCard(state, "a1");
-  assert.deepEqual(visibleFooterChips(chips, state.expandedAgentIds).map((c) => c.agentId), [
-    "a1",
-    "a3",
-  ]);
-
-  state = closeExpandedCard(state, "a2");
-  assert.equal(visibleFooterChips(chips, state.expandedAgentIds).length, 3);
-});
-
-test("the dot's status tone does not depend on open or unread state", () => {
-  const base = agent("a1", { status: "running" });
-  const chip = buildFooterChips([base])[0];
-  assert.equal(chip.tone, "active");
-});
-
-
 test("the current agent never follows itself, even when pinned or listed as a child", () => {
   const agents = [
     agent("me", { parentAgentId: "me", lastUserMessageAt: "2026-01-03T00:00:00Z" }),
@@ -271,4 +217,36 @@ test("the header pill maps each live status honestly", () => {
   assert.equal(mapAgentStatusPill({ status: "error" }).tone, "danger");
   assert.equal(mapAgentStatusPill({ status: "closed" }).label, "Unreachable");
   assert.equal(mapAgentStatusPill(null).label, "Unknown");
+});
+
+test("Here vs Everywhere filters the followed agents", () => {
+  const followed = [
+    agent("a1", { workspaceId: "w1" }),
+    agent("a2", { workspaceId: "w2" }),
+  ];
+  assert.deepEqual(filterFollowedByTier(followed, "w1", "here").map((a) => a.id), ["a1"]);
+  assert.deepEqual(filterFollowedByTier(followed, "w1", "everywhere").map((a) => a.id), [
+    "a1",
+    "a2",
+  ]);
+});
+
+test("another workspace's avatar is dashed only in Everywhere", () => {
+  const here = agent("a1", { workspaceId: "w1" });
+  const there = agent("a2", { workspaceId: "w2" });
+  assert.equal(avatarRingFor(here, "w1", "here"), "solid");
+  assert.equal(avatarRingFor(there, "w1", "here"), "solid");
+  assert.equal(avatarRingFor(here, "w1", "everywhere"), "solid");
+  assert.equal(avatarRingFor(there, "w1", "everywhere"), "dashed");
+});
+
+test("chip initials and dot tones", () => {
+  assert.equal(agentInitials("Ellis"), "EL");
+  assert.equal(agentInitials("Ellis the Reviewer"), "ET");
+  assert.equal(agentInitials("  "), "?");
+  assert.equal(chipDotTone({ status: "idle", requiresAttention: true }), "attention");
+  assert.equal(chipDotTone({ status: "running" }), "working");
+  assert.equal(chipDotTone({ status: "idle" }), "idle");
+  assert.equal(chipDotTone({ status: "closed" }), "idle");
+  assert.equal(chipDotTone({ status: "error" }), "error");
 });

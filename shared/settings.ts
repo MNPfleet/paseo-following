@@ -16,6 +16,8 @@ export const PickerSettingsSchema = z.object({
   speechVoice: z.string().nullable().default(null),
   /** workspaceId -> ids of inline footer cards left open. */
   footerOpenAgentIdsByWorkspace: z.record(z.string(), z.array(z.string())).default({}),
+  /** workspaceId -> Here (this workspace) or Everywhere (all followed agents). */
+  followingTierByWorkspace: z.record(z.string(), z.enum(["here", "everywhere"])).default({}),
 });
 export type PickerSettingsValues = z.infer<typeof PickerSettingsSchema>;
 
@@ -113,6 +115,26 @@ export function withOpenAgentIds(
     footerOpenAgentIdsByWorkspace: {
       ...values.footerOpenAgentIdsByWorkspace,
       [workspaceId]: [...agentIds],
+    },
+  };
+}
+
+export type FollowingTier = "here" | "everywhere";
+
+export function followingTierFor(values: PickerSettingsValues, workspaceId: string): FollowingTier {
+  return values.followingTierByWorkspace[workspaceId] ?? "here";
+}
+
+export function withFollowingTier(
+  values: PickerSettingsValues,
+  workspaceId: string,
+  tier: FollowingTier,
+): PickerSettingsValues {
+  return {
+    ...values,
+    followingTierByWorkspace: {
+      ...values.followingTierByWorkspace,
+      [workspaceId]: tier,
     },
   };
 }

@@ -4,6 +4,7 @@ import {
   type AgentStatusTone,
 } from "../shared/agent-status";
 import type { AliasAgent } from "../shared/resolve";
+import type { FollowingTier } from "../shared/settings";
 import { buildParticipantOptions } from "./picker-model";
 
 export const FOLLOWED_AGENT_CAP = 5;
@@ -173,23 +174,6 @@ export function closeExpandedCard(
   };
 }
 
-export interface FooterChip {
-  agentId: string;
-  name: string;
-  initial: string;
-  statusLabel: string;
-  tone: CardStatusTone;
-  attention: boolean;
-}
-
-/** The open agent's chip is represented by its card, not the icon row. */
-export function visibleFooterChips(
-  chips: readonly FooterChip[],
-  expandedAgentIds: readonly string[],
-): FooterChip[] {
-  return chips.filter((chip) => !expandedAgentIds.includes(chip.agentId));
-}
-
 /** Timestamp of the newest message the agent itself wrote, or null. */
 export function latestAgentReplyTimestamp(
   entries: readonly ChatTimelineEntry[],
@@ -211,20 +195,44 @@ export function hasUnreadReply(
   return (Date.parse(latest) || 0) > (Date.parse(lastSeen) || 0);
 }
 
-/** One chip per followed agent, in followed order. */
-export function buildFooterChips(followed: readonly AliasAgent[]): FooterChip[] {
-  return followed.map((agent) => {
-    const status = mapAgentStatus(agent);
-    const name = agent.title?.trim() || agent.id;
-    return {
-      agentId: agent.id,
-      name,
-      initial: (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase(),
-      statusLabel: status.label,
-      tone: status.tone,
-      attention: status.label === "Needs attention",
-    };
-  });
+export type ChipDotTone = "attention" | "working" | "idle" | "error";
+
+/** The chip's tiny dot: attention amber, running blue, idle/closed grey, error red. */
+export function chipDotTone(agent: {
+  status?: string;
+  requiresAttention?: boolean;
+}): ChipDotTone {
+  if (agent.requiresAttention) return "attention";
+  if (agent.status === "error") return "error";
+  if (agent.status === "running" || agent.status === "initializing") return "working";
+  return "idle";
+}
+
+export function agentInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  const letters = [...(words[0] ?? "")].filter((character) => /[\p{L}\p{N}]/u.test(character));
+  return (letters.slice(0, 2).join("") || "?").toUpperCase();
+}
+
+export function avatarRingFor(
+  agent: Pick<AliasAgent, "workspaceId">,
+  currentWorkspaceId: string,
+  tier: FollowingTier,
+): "solid" | "dashed" {
+  return tier === "everywhere" && agent.workspaceId !== currentWorkspaceId
+    ? "dashed"
+    : "solid";
+}
+
+export function filterFollowedByTier(
+  followed: readonly AliasAgent[],
+  currentWorkspaceId: string,
+  tier: FollowingTier,
+): AliasAgent[] {
+  return tier === "here"
+    ? followed.filter((agent) => agent.workspaceId === currentWorkspaceId)
+    : [...followed];
 }
 
 export interface AgentStatusPill {

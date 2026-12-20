@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  followingTierFor,
   footerCompactFor,
   isPinned,
   lastPickedFor,
   lastSeenReplyFor,
   openAgentIdsFor,
   PickerSettingsSchema,
+  withFollowingTier,
   withFooterCompact,
   withLastPicked,
   withLastSeenReply,
@@ -73,4 +75,14 @@ test("open footer cards persist per workspace", () => {
   const closed = withOpenAgentIds(opened, "w1", ["a2"]);
   assert.deepEqual(openAgentIdsFor(closed, "w1"), ["a2"]);
   assert.deepEqual(PickerSettingsSchema.parse(JSON.parse(JSON.stringify(closed))), closed);
+});
+
+test("the Here/Everywhere tier persists per workspace and defaults to Here", () => {
+  const empty = PickerSettingsSchema.parse({});
+  assert.equal(followingTierFor(empty, "w1"), "here");
+  const everywhere = withFollowingTier(empty, "w1", "everywhere");
+  assert.equal(followingTierFor(everywhere, "w1"), "everywhere");
+  assert.equal(followingTierFor(everywhere, "w2"), "here");
+  const here = withFollowingTier(everywhere, "w1", "here");
+  assert.equal(followingTierFor(here, "w1"), "here");
 });

@@ -6,25 +6,25 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import {
+  followingTierFor,
   footerCompactFor,
   openAgentIdsFor,
   PICKER_SETTINGS_ID,
   pickerSettings,
+  withFollowingTier,
   withFooterCompact,
   withLastSeenReply,
   withOpenAgentIds,
   withPinned,
 } from "../shared/settings";
 import {
-  buildFooterChips,
   closeExpandedCard,
+  filterFollowedByTier,
   footerPickerOptions,
   longPressChip,
   pressChip,
   pressFooterToggle,
   resolveFollowedAgents,
-  visibleFooterChips,
-  type CardStatusTone,
 } from "./footer-model";
 import { cardMaxHeight, footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
@@ -63,6 +63,7 @@ export function FollowedAgentsFooter({
 
   const workspaceKey = currentAgent?.workspaceId ?? agentId;
   const compact = settings.status === "ready" ? footerCompactFor(settings.values, workspaceKey) : true;
+  const tier = settings.status === "ready" ? followingTierFor(settings.values, workspaceKey) : "here";
   const pinnedAgentIds = settings.status === "ready" ? settings.values.pinnedAgentIds : [];
   const lastSeenByAgent =
     settings.status === "ready" ? settings.values.lastSeenReplyByAgent : {};
@@ -75,7 +76,10 @@ export function FollowedAgentsFooter({
       }),
     [agentId, pinnedAgentIds, agents],
   );
-  const chips = useMemo(() => buildFooterChips(resolution.followed), [resolution.followed]);
+  const tierAgents = useMemo(
+    () => filterFollowedByTier(resolution.followed, workspaceKey, tier),
+    [resolution.followed, workspaceKey, tier],
+  );
   const followedIds = useMemo(
     () => resolution.followed.map((agent) => agent.id),
     [resolution.followed],
@@ -85,7 +89,7 @@ export function FollowedAgentsFooter({
     [agents, pickerQuery, followedIds],
   );
   const expandedAgents = expandedAgentIds
-    .map((id) => resolution.followed.find((agent) => agent.id === id))
+    .map((id) => tierAgents.find((agent) => agent.id === id))
     .filter((agent): agent is AliasAgent => Boolean(agent));
 
   const togglePin = useCallback(
@@ -122,6 +126,17 @@ export function FollowedAgentsFooter({
     [settings, writeSettings, workspaceKey],
   );
 
+  const setTier = useCallback(
+    (next: "here" | "everywhere") => {
+      if (settings.status !== "ready") return;
+      void writeSettings({
+        revision: settings.revision,
+        values: withFollowingTier(settings.values, workspaceKey, next),
+      }).catch(() => {});
+    },
+    [settings, writeSettings, workspaceKey],
+  );
+
   useEffect(() => {
     if (settings.status !== "ready") return;
     const next = openAgentIdsFor(settings.values, workspaceKey);
@@ -146,17 +161,6 @@ export function FollowedAgentsFooter({
 
   if (currentAgent?.background) return null;
 
-  const chip = (
-    key: string,
-    label: string,
-    tone: CardStatusTone,
-    onPress: () => void,
-  ) => (
-    <Pressable key={key} onPress={onPress} accessibilityLabel={label} style={{ alignItems: "center" }}>
-      <StatusAvatar tone={tone} theme={theme} label={label} />
-    </Pressable>
-  );
-
   return (
     <View
       style={{
@@ -166,10 +170,46 @@ export function FollowedAgentsFooter({
         overflow: compact ? "hidden" : "visible",
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, fontWeight: "600", flex: 1 }}>
-          FOLLOWING
+          Following
         </Text>
+        <View
+          style={{
+            flexDirection: "row",
+            padding: 2,
+            borderRadius: 999,
+            backgroundColor: theme.colors.surface2,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+          }}
+        >
+          {(["here", "everywhere"] as const).map((option) => {
+            const active = tier === option;
+            return (
+              <Pressable
+                key={option}
+                onPress={() => setTier(option)}
+                style={{
+                  paddingVertical: 3,
+                  paddingHorizontal: 8,
+                  borderRadius: 999,
+                  backgroundColor: active ? theme.colors.foreground : "transparent",
+                }}
+              >
+                <Text
+                  style={{
+                    color: active ? theme.colors.surface0 : theme.colors.foregroundMuted,
+                    fontSize: 10,
+                    fontWeight: active ? "700" : "500",
+                  }}
+                >
+                  {option === "here" ? "Here" : "Everywhere"}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <Pressable
           accessibilityLabel={compact ? "Expand followed agents" : "Collapse followed agents"}
           onPress={() => {
@@ -195,34 +235,38 @@ export function FollowedAgentsFooter({
             style={{ flexGrow: 0 }}
             contentContainerStyle={{ gap: 8, alignItems: "center" }}
           >
-            {visibleFooterChips(chips, expandedAgentIds).map((entry) => {
-              const agent = resolution.followed.find((candidate) => candidate.id === entry.agentId);
-              if (!agent) return null;
-              return (
-                <FollowedAgentChip
-                  key={entry.agentId}
-                  agent={agent}
-                  lastSeen={lastSeenByAgent[agent.id] ?? null}
-                  theme={theme}
-                  onPress={() => {
-                    const next = pressChip(
-                      { mode: compact ? "compact" : "full", expandedAgentIds },
-                      entry.agentId,
-                    );
-                    updateExpanded(next.expandedAgentIds);
-                  }}
-                  onLongPress={() => {
-                    const next = longPressChip(
-                      { mode: compact ? "compact" : "full", expandedAgentIds },
-                      entry.agentId,
-                    );
-                    updateExpanded(next.expandedAgentIds);
-                  }}
-                  onSeen={(timestamp) => markSeen(agent.id, timestamp)}
-                />
-              );
-            })}
-            {!adding ? chip("add", "+", "muted", () => setAdding(true)) : null}
+            {tierAgents.map((agent) => (
+              <FollowedAgentChip
+                key={agent.id}
+                agent={agent}
+                currentWorkspaceId={workspaceKey}
+                tier={tier}
+                open={expandedAgentIds.includes(agent.id)}
+                lastSeen={lastSeenByAgent[agent.id] ?? null}
+                theme={theme}
+                onPress={() => {
+                  const next = pressChip(
+                    { mode: compact ? "compact" : "full", expandedAgentIds },
+                    agent.id,
+                  );
+                  updateExpanded(next.expandedAgentIds);
+                }}
+                onLongPress={() => {
+                  const next = longPressChip(
+                    { mode: compact ? "compact" : "full", expandedAgentIds },
+                    agent.id,
+                  );
+                  updateExpanded(next.expandedAgentIds);
+                }}
+                onSeen={(timestamp) => markSeen(agent.id, timestamp)}
+              />
+            ))}
+            {!adding ? (
+              <Pressable onPress={() => setAdding(true)} style={{ width: 68, alignItems: "center", gap: 2 }}>
+                <StatusAvatar tone="muted" theme={theme} label="+" size={44} />
+                <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10 }}>Add</Text>
+              </Pressable>
+            ) : null}
           </ScrollView>
           {expandedAgents.map((expandedAgent) => (
             <FollowedAgentCard

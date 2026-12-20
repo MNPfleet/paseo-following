@@ -44,15 +44,21 @@ export function StatusDot({
 /** A compact avatar with the agent's status dot, lit when it has something new. */
 export function StatusAvatar({
   tone,
+  dotTone,
   theme,
   label,
   lit = false,
+  filled = false,
+  ringStyle = "solid",
   size = 30,
 }: {
   tone: CardStatusTone;
+  dotTone?: CardStatusTone;
   theme: PluginChatFooterItemProps["theme"];
   label: string;
   lit?: boolean;
+  filled?: boolean;
+  ringStyle?: "solid" | "dashed";
   size?: number;
 }) {
   return (
@@ -63,16 +69,25 @@ export function StatusAvatar({
         borderRadius: size / 2,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: lit ? theme.colors.accent : theme.colors.surface2,
-        borderWidth: lit ? 2 : 1,
+        backgroundColor: filled
+          ? theme.colors.foreground
+          : lit
+            ? theme.colors.accent
+            : theme.colors.surface2,
+        borderWidth: 2,
+        borderStyle: ringStyle,
         borderColor: lit ? theme.colors.accent : theme.colors.border,
       }}
     >
       <Text
         style={{
-          color: lit ? theme.colors.accentForeground : theme.colors.foreground,
-          fontSize: Math.max(9, Math.round(size * 0.37)),
-          fontWeight: lit ? "800" : "700",
+          color: filled
+            ? theme.colors.surface0
+            : lit
+              ? theme.colors.accentForeground
+              : theme.colors.foreground,
+          fontSize: Math.max(9, Math.round(size * 0.31)),
+          fontWeight: lit || filled ? "800" : "700",
         }}
       >
         {label}
@@ -87,7 +102,7 @@ export function StatusAvatar({
           backgroundColor: theme.colors.surface0,
         }}
       >
-        <StatusDot tone={tone} theme={theme} size={9} />
+        <StatusDot tone={dotTone ?? tone} theme={theme} size={9} />
       </View>
     </View>
   );

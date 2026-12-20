@@ -87,16 +87,19 @@ Interactive agent chats get one compact, read-only footer item:
   `subscription_restored`, `replacement`, and `rewind` trigger a refetch; ordinary
   timeline events append locally. Subscriptions are released on unmount or agent
   change. There is no polling and no server hook.
-- **Compact by default:** a single horizontal row of initial chips with
-  status-colored dots (needs-attention uses the danger dot). A chip lights in
-  the accent color when that agent has a reply newer than the
-  stored last-seen marker; tapping the chip (or opening the agent) clears it.
-  Tapping a chip opens exactly one card (replacing any other). Long-pressing a
-  second chip adds it alongside, up to two; a third long-press is ignored. Every
-  open agent's chip leaves the row while its card is shown, and the status pill
-  in each card header closes that one card. The footer chevron
-  separately switches between the chip row and the full card list; that choice,
-  the open cards, and the last-seen markers are remembered in plugin settings.
+- **Compact by default:** the Following row has a Here/Everywhere segmented
+  control (persisted per workspace). Here shows followed agents in this
+  workspace; Everywhere shows all of them, with a dashed avatar ring for agents
+  from another workspace. Chips are 44dp initial avatars with a status dot
+  (amber attention, blue working, grey idle/closed, red error) and a two-line
+  muted label; the open agent is filled instead of hidden. A chip lights when
+  that agent has a reply newer than the stored last-seen marker; tapping the
+  chip (or opening the agent) clears it. Tapping opens exactly one card
+  (replacing any other); long-pressing a second adds it alongside, up to two,
+  and a third long-press is ignored. The `+` chip adds an agent. The status pill
+  in each card header closes that card. The footer chevron separately switches
+  between the row and the full card list; that choice, the tier, the open cards,
+  and the last-seen markers are remembered in plugin settings.
 - **Instant reply:** each card has a Reply affordance that expands to a short
   input, quick chips, and Send. It queues the message to that one agent
   (`activeTurnBehavior: "queue"`, never interrupting), shows sending/sent/failed
