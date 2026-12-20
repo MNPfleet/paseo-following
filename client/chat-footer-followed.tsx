@@ -1,16 +1,18 @@
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { useAgent, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { settingsRpc } from "@getpaseo/plugin";
-import { ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { Icon, Modal, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
+import { agentReplyRpc } from "../shared/contracts";
 import {
   followingTierFor,
   openAgentIdsFor,
   PICKER_SETTINGS_ID,
   pickerSettings,
   withFollowingTier,
+  withPinnedIds,
   withLastSeenReply,
   withOpenAgentIds,
   withPinned,
@@ -18,7 +20,6 @@ import {
 import {
   closeExpandedCard,
   filterFollowedByTier,
-  footerPickerOptions,
   longPressChip,
   pressChip,
   resolveFollowedAgents,
@@ -27,9 +28,16 @@ import { cardMaxHeight, footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
 import { FollowedAgentChip } from "./followed-agent-chip";
 import {
-  INITIAL_PARTICIPANT_PICKER,
-  participantPickerReducer,
-} from "./participant-picker";
+  agentStatusLabel,
+  broadcastResults,
+  flattenSections,
+  multiPickerSections,
+  pickerButtonLabel,
+  quickSelection,
+  toggleSelection,
+  type BroadcastResultRow,
+  type QuickSelect,
+} from "./multi-picker-model";
 import { StatusAvatar } from "./status-avatar";
 
 export function FollowedAgentsFooter({
@@ -46,10 +54,11 @@ export function FollowedAgentsFooter({
   const settings = useSettings(pickerSettings);
   const writeSettings = useRpc(settingsRpc(PICKER_SETTINGS_ID).write);
   const [agents, setAgents] = useState<AliasAgent[]>([]);
-  const [picker, dispatchPicker] = useReducer(
-    participantPickerReducer,
-    INITIAL_PARTICIPANT_PICKER,
-  );
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
+  const [pickerMessage, setPickerMessage] = useState("");
+  const [broadcastRows, setBroadcastRows] = useState<BroadcastResultRow[]>([]);
+  const sendToAgent = useRpc(agentReplyRpc);
   const [expandedAgentIds, setExpandedAgentIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -82,14 +91,11 @@ export function FollowedAgentsFooter({
     () => filterFollowedByTier(resolution.followed, workspaceKey, tier),
     [resolution.followed, workspaceKey, tier],
   );
-  const followedIds = useMemo(
-    () => resolution.followed.map((agent) => agent.id),
-    [resolution.followed],
+  const pickerSections = useMemo(
+    () => multiPickerSections(agents, workspaceKey, agentId),
+    [agents, workspaceKey, agentId],
   );
-  const pickerOptions = useMemo(
-    () => footerPickerOptions(agents, picker.query, followedIds, workspaceKey),
-    [agents, picker.query, followedIds, workspaceKey],
-  );
+  const pickerAgents = useMemo(() => flattenSections(pickerSections), [pickerSections]);
   const expandedAgents = expandedAgentIds
     .map((id) => tierAgents.find((agent) => agent.id === id))
     .filter((agent): agent is AliasAgent => Boolean(agent));
@@ -237,7 +243,7 @@ export function FollowedAgentsFooter({
               />
             ))}
             <Pressable
-              onPress={() => dispatchPicker({ type: "toggle" })}
+              onPress={() => setPickerOpen((current) => !current)}
               style={{ width: 68, alignItems: "center", gap: 2 }}
             >
               <StatusAvatar
@@ -245,7 +251,7 @@ export function FollowedAgentsFooter({
                 theme={theme}
                 label="+"
                 size={44}
-                filled={picker.open}
+                filled={pickerOpen}
               />
               <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10 }}>Add</Text>
             </Pressable>
@@ -272,69 +278,219 @@ export function FollowedAgentsFooter({
             />
           ))}
 
-      {picker.open ? (
-        <>
-          <Pressable
-            onPress={() => dispatchPicker({ type: "close" })}
-            style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 }}
-          />
-          <View style={{ gap: 4, zIndex: 2 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <TextInput
-                value={picker.query}
-                onChangeText={(value) => dispatchPicker({ type: "query", value })}
-                onKeyPress={(event) =>
-                  dispatchPicker({ type: "key", key: event.nativeEvent.key })
-                }
-                placeholder="Search agents to pin"
-                placeholderTextColor={theme.colors.foregroundMuted}
-                autoFocus
-                style={{
-                  flex: 1,
-                  color: theme.colors.foreground,
-                  borderWidth: 1,
-                  borderColor: theme.colors.border,
-                  borderRadius: 8,
-                  paddingHorizontal: 8,
-                  paddingVertical: 6,
-                }}
-              />
-              <Pressable
-                accessibilityLabel="Close agent search"
-                hitSlop={8}
-                onPress={() => dispatchPicker({ type: "close" })}
-              >
-                <Text style={{ color: theme.colors.foregroundMuted, fontSize: 16 }}>×</Text>
-              </Pressable>
+      <Modal
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        title="Add agents"
+      >
+        <Modal.Content>
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+              {(
+                [
+                  ["idle-here", "All idle here"],
+                  ["idle", "All idle"],
+                  ["clear", "Clear"],
+                ] as Array<[QuickSelect, string]>
+              ).map(([mode, label]) => (
+                <Pressable
+                  key={mode}
+                  onPress={() => setSelectedAgentIds(quickSelection(pickerSections, mode))}
+                  style={{
+                    paddingVertical: 4,
+                    paddingHorizontal: 9,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                    backgroundColor: theme.colors.surface2,
+                  }}
+                >
+                  <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
-            {pickerOptions.map((group) => (
-              <Pressable
-                key={group.key}
-                onPress={() => {
-                  togglePin(group.primary.id, true);
-                  dispatchPicker({ type: "close" });
+
+            <ScrollView style={{ maxHeight: 320 }}>
+              {pickerSections.map((section) => (
+                <View key={section.workspaceId ?? "unknown"} style={{ gap: 3, marginBottom: 8 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                    <Icon name="Folder" size={12} color={theme.colors.foregroundMuted} />
+                    <Text style={{ color: theme.colors.foreground, fontWeight: "600", fontSize: 12 }}>
+                      {section.workspaceName}
+                    </Text>
+                    {section.isCurrent ? (
+                      <View
+                        style={{
+                          paddingHorizontal: 6,
+                          paddingVertical: 1,
+                          borderRadius: 999,
+                          backgroundColor: theme.colors.surface2,
+                        }}
+                      >
+                        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 9 }}>
+                          Here
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  {section.agents.map((entry) => {
+                    const selected = selectedAgentIds.includes(entry.id);
+                    const status = agentStatusLabel(entry);
+                    return (
+                      <Pressable
+                        key={entry.id}
+                        disabled={entry.unreachable}
+                        onPress={() =>
+                          setSelectedAgentIds((current) => toggleSelection(current, entry.id))
+                        }
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 6,
+                          paddingVertical: 5,
+                          opacity: entry.unreachable ? 0.55 : 1,
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 16,
+                            height: 16,
+                            borderRadius: 4,
+                            borderWidth: 1,
+                            borderColor: selected ? theme.colors.accent : theme.colors.border,
+                            backgroundColor: selected ? theme.colors.accent : "transparent",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          {selected ? (
+                            <Icon name="Check" size={10} color={theme.colors.accentForeground} />
+                          ) : null}
+                        </View>
+                        <Text style={{ color: theme.colors.foreground, fontSize: 12, flex: 1 }} numberOfLines={1}>
+                          {entry.name}
+                        </Text>
+                        <Text
+                          style={{
+                            color:
+                              status.tone === "danger"
+                                ? theme.colors.statusDanger
+                                : status.tone === "active"
+                                  ? theme.colors.accent
+                                  : theme.colors.foregroundMuted,
+                            fontSize: 11,
+                          }}
+                        >
+                          {status.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </ScrollView>
+
+            <TextInput
+              value={pickerMessage}
+              onChangeText={setPickerMessage}
+              placeholder="Message to send"
+              placeholderTextColor={theme.colors.foregroundMuted}
+              multiline
+              style={{
+                color: theme.colors.foreground,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                borderRadius: 8,
+                paddingHorizontal: 8,
+                paddingVertical: 6,
+                maxHeight: 80,
+              }}
+            />
+
+            <Pressable
+              disabled={selectedAgentIds.length === 0}
+              onPress={() => {
+                void (async () => {
+                  const ids = selectedAgentIds;
+                  if (ids.length === 0) return;
+                  if (settings.status === "ready") {
+                    await writeSettings({
+                      revision: settings.revision,
+                      values: withPinnedIds(settings.values, ids),
+                    }).catch(() => {});
+                  }
+                  if (!pickerMessage.trim()) {
+                    setPickerOpen(false);
+                    return;
+                  }
+                  const results: Record<string, { ok: boolean; error: string | null }> = {};
+                  for (const id of ids) {
+                    try {
+                      results[id] = await sendToAgent({
+                        fromAgentId: agentId,
+                        recipientId: id,
+                        message: pickerMessage.trim(),
+                      });
+                    } catch (sendError) {
+                      results[id] = {
+                        ok: false,
+                        error:
+                          sendError instanceof Error ? sendError.message : "Send failed.",
+                      };
+                    }
+                  }
+                  setBroadcastRows(broadcastResults(ids, results));
+                })();
+              }}
+              style={{
+                alignItems: "center",
+                paddingVertical: 9,
+                borderRadius: 8,
+                backgroundColor:
+                  selectedAgentIds.length === 0
+                    ? theme.colors.surface2
+                    : theme.colors.accent,
+              }}
+            >
+              <Text
+                style={{
+                  color:
+                    selectedAgentIds.length === 0
+                      ? theme.colors.foregroundMuted
+                      : theme.colors.accentForeground,
+                  fontWeight: "600",
+                  fontSize: 12,
                 }}
-                style={{ paddingVertical: 4 }}
               >
-                <Text style={{ color: theme.colors.foreground, fontSize: 12 }}>
-                  {group.name}
-                  {group.count > 1 ? ` ×${group.count}` : ""} · {group.primary.status} ·{" "}
-                  {group.primary.workspaceName ?? "Unnamed workspace"}
-                </Text>
-              </Pressable>
-            ))}
-            {pickerOptions.length === 0 ? (
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-                No matching agents.
+                {pickerButtonLabel(selectedAgentIds.length, pickerMessage.trim().length > 0)}
               </Text>
-            ) : pickerOptions.length >= 20 ? (
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-                Showing 20 agents. Refine your search for more.
-              </Text>
+            </Pressable>
+
+            {broadcastRows.length > 0 ? (
+              <View style={{ gap: 2 }}>
+                {broadcastRows.map((row) => (
+                  <Text
+                    key={row.agentId}
+                    style={{
+                      color:
+                        row.label === "Failed"
+                          ? theme.colors.statusDanger
+                          : theme.colors.foregroundMuted,
+                      fontSize: 11,
+                    }}
+                  >
+                    {pickerAgents.find((entry) => entry.id === row.agentId)?.name ?? row.agentId}:{" "}
+                    {row.label}
+                    {row.error ? ` · ${row.error}` : ""}
+                  </Text>
+                ))}
+              </View>
             ) : null}
           </View>
-        </>
-      ) : null}
+        </Modal.Content>
+      </Modal>
     </View>
   );
 }

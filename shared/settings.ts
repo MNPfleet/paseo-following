@@ -118,3 +118,12 @@ export function withFollowingTier(
     },
   };
 }
+
+export function withPinnedIds(
+  values: PickerSettingsValues,
+  agentIds: readonly string[],
+): PickerSettingsValues {
+  const current = new Set(values.pinnedAgentIds);
+  for (const id of agentIds) current.add(id);
+  return { ...values, pinnedAgentIds: [...current] };
+}

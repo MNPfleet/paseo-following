@@ -107,11 +107,15 @@ Interactive agent chats get one compact, read-only footer item:
 - **Bounded cards:** card height is capped, the message tail scrolls inside it,
   long text wraps, and the last known content or a skeleton stays in place while
   a tail loads so the composer is not pushed off screen with two cards open.
-- **Add agent** (the `+` chip) opens the same searchable picker model and pins
-  the chosen agent; every card also has Unpin. The picker dedupes by agent name,
-  orders this workspace first, caps at 20 rows with a refine hint, and labels a
-  missing workspace "Unnamed workspace". It closes with its `×`, Escape (or
-  backspace on an empty query), a tap outside, or the `+` chip again.
+- **Add agent** (the `+` chip) opens a multi-select sheet, not a squeezed footer
+  list: quick chips (All idle here / All idle / Clear), agents grouped by
+  workspace with the current one first and marked Here, and checkbox rows showing
+  Idle / Busy · queues / Unreachable (unreachable rows are disabled). Selected
+  agents are pinned/followed. A "Message to send" field changes the primary
+  button to "Send to N agents" and sends the same text to each selected agent
+  through the queued per-agent path, showing queued/failed per agent; without a
+  message it reads "Add N agents". The sheet closes from its control or the `+`
+  chip again.
 - **Strictly read-only:** the cards never send to or append into any agent's
   timeline. Pin/unpin only changes plugin settings.
 - **Read aloud:** a card's speaker control renders its summary with local piper
