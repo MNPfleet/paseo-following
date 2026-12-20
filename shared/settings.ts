@@ -34,7 +34,7 @@ export const PickerSettingsSchema = z.object({
   /** What Full shows: the reply to my last message, or the newest agent reply. */
   fullViewMode: z.enum(["reply-to-last", "latest"]).default("reply-to-last"),
   /** Compact = avatar-only row with a tier menu; Detailed = labelled chips + segmented tiers. */
-  followingRowStyle: z.enum(["compact", "detailed"]).default("compact"),
+  followingRowStyle: z.enum(["compact", "detailed"]).default("detailed"),
   /** Hide an open agent's chip, or keep it shown filled. */
   openAgentChipStyle: z.enum(["hidden", "filled"]).default("hidden"),
   /** Close an open card after this much inactivity. */

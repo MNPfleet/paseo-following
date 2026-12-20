@@ -122,7 +122,7 @@ export function FollowedAgentsFooter({
   );
   const compactWindow = useMemo(() => compactChipWindow(followingAgents, 6), [followingAgents]);
   const followingRowStyle =
-    settings.status === "ready" ? settings.values.followingRowStyle : "compact";
+    settings.status === "ready" ? settings.values.followingRowStyle : "detailed";
   const pickerSections = useMemo(
     () => multiPickerSections(agents, workspaceKey, agentId, includeClosed),
     [agents, workspaceKey, agentId, includeClosed],

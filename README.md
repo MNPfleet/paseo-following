@@ -122,10 +122,10 @@ Interactive agent chats get one compact, read-only footer item:
   drops idle agents. `subscription_restored` and `replacement` refetch a small
   recent page; `rewind` is applied locally. Subscriptions are released when the
   last subscriber unmounts. There is no polling and no server hook.
-- **Following row style:** Compact (default) is a 52px row of avatar rings with
-  initials and status dots, a dashed `+` chip, and the Here/Main/Everywhere
-  segmented control directly on the right. Detailed shows the labelled chips
-  with the same segmented tier control. The **Open agent chip** setting keeps an open agent's chip
+- **Following row style:** Detailed (default) shows the labelled chips with the
+  Here/Main/Everywhere segmented tier control. Compact is a 52px row of avatar
+  rings with initials and status dots, a dashed `+` chip, and the same segmented
+  control directly on the right. The **Open agent chip** setting keeps an open agent's chip
   Hidden (default) or shows it Filled. Here shows followed agents in this
   workspace, Main shows only pinned agents, and Everywhere shows all of them;
   pinned agents are not
