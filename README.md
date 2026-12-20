@@ -124,8 +124,11 @@ Interactive agent chats get one compact, read-only footer item:
   last subscriber unmounts. There is no polling and no server hook.
 - **Following row style:** Compact (default) is a 52px row of avatar rings with
   initials and status dots, a dashed `+` chip, and an eye/tier pill on the right
-  that expands the Here/Main/Everywhere segmented control inline. Detailed shows
-  the labelled chips with the segmented tier control always visible. The **Open agent chip** setting keeps an open agent's chip
+  that expands the whole row into the Detailed layout (labelled chips plus the
+  Here/Main/Everywhere segmented control); a chevron-up control at the right end
+  collapses it again. This expansion is view-only and leaves the saved row-style
+  setting untouched. Detailed shows the labelled chips with the segmented tier
+  control always visible. The **Open agent chip** setting keeps an open agent's chip
   Hidden (default) or shows it Filled. Here shows followed agents in this
   workspace, Main shows only pinned agents, and Everywhere shows all of them;
   pinned agents are not
