@@ -8,8 +8,6 @@ export const PickerSettingsSchema = z.object({
   lastPickedByWorkspace: z.record(z.string(), z.string()).default({}),
   /** Agents the chat footer keeps following regardless of the active chat. */
   pinnedAgentIds: z.array(z.string()).default([]),
-  /** workspaceId -> whether the footer is compact there; missing means compact. */
-  footerCompactByWorkspace: z.record(z.string(), z.boolean()).default({}),
   /** agentId -> timestamp of the latest reply the captain has seen. */
   lastSeenReplyByAgent: z.record(z.string(), z.string()).default({}),
   /** Preferred piper voice id; null uses a sensible English default. */
@@ -63,24 +61,6 @@ export function withPinned(
   if (pinned) current.add(agentId);
   else current.delete(agentId);
   return { ...values, pinnedAgentIds: [...current] };
-}
-
-export function footerCompactFor(values: PickerSettingsValues, workspaceId: string): boolean {
-  return values.footerCompactByWorkspace[workspaceId] ?? true;
-}
-
-export function withFooterCompact(
-  values: PickerSettingsValues,
-  workspaceId: string,
-  compact: boolean,
-): PickerSettingsValues {
-  return {
-    ...values,
-    footerCompactByWorkspace: {
-      ...values.footerCompactByWorkspace,
-      [workspaceId]: compact,
-    },
-  };
 }
 
 export function lastSeenReplyFor(values: PickerSettingsValues, agentId: string): string | null {

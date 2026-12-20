@@ -16,7 +16,6 @@ import {
   mapAgentStatus,
   mapAgentStatusPill,
   pressChip,
-  pressFooterToggle,
   resolveFollowedAgents,
   tailMessages,
   type FooterToggleState,
@@ -136,7 +135,7 @@ test("attention and unseen replies stay independent signals", () => {
 });
 
 test("a tap is single-card, a long-press adds up to two, and a third is ignored", () => {
-  let state: FooterToggleState = { mode: "compact", expandedAgentIds: [] };
+  let state: FooterToggleState = { expandedAgentIds: [] };
 
   state = pressChip(state, "a1");
   assert.deepEqual(state.expandedAgentIds, ["a1"]);
@@ -154,23 +153,9 @@ test("a tap is single-card, a long-press adds up to two, and a third is ignored"
   const values = withOpenAgentIds(PickerSettingsSchema.parse({}), "w1", state.expandedAgentIds);
   assert.deepEqual(openAgentIdsFor(values, "w1"), ["a1"]);
 
-  let empty: FooterToggleState = { mode: "compact", expandedAgentIds: [] };
+  let empty: FooterToggleState = { expandedAgentIds: [] };
   empty = longPressChip(empty, "a9");
   assert.deepEqual(empty.expandedAgentIds, ["a9"]);
-});
-
-test("footer toggle and inline cards never fight each other", () => {
-  let state: FooterToggleState = { mode: "compact", expandedAgentIds: [] };
-  state = pressChip(state, "a1");
-  state = pressChip(state, "a2");
-  state = pressFooterToggle(state);
-  assert.deepEqual(state, { mode: "full", expandedAgentIds: [] });
-  state = pressFooterToggle(state);
-  assert.deepEqual(state, { mode: "compact", expandedAgentIds: [] });
-  assert.deepEqual(pressChip({ mode: "full", expandedAgentIds: [] }, "a1"), {
-    mode: "full",
-    expandedAgentIds: [],
-  });
 });
 
 test("the current agent never follows itself, even when pinned or listed as a child", () => {

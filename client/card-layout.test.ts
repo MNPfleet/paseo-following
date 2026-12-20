@@ -9,16 +9,16 @@ import {
 } from "./card-layout";
 
 test("two open cards get a shorter bound than one, and the footer fits both", () => {
-  const one = cardMaxHeight(1, true);
-  const two = cardMaxHeight(2, true);
+  const one = cardMaxHeight(1);
+  const two = cardMaxHeight(2);
   assert.ok(two < one);
   assert.ok(middleMaxHeight(two) < two);
   assert.ok(fixedChromeHeight() > 0);
-  assert.ok(footerMaxHeight(true) >= two * 2);
+  assert.ok(footerMaxHeight() >= two * 2);
 });
 
 test("the middle shrinks when the reply editor opens, and tail rows shrink too", () => {
-  const card = cardMaxHeight(1, true);
+  const card = cardMaxHeight(1);
   const middle = middleMaxHeight(card);
   assert.ok(middleMaxHeight(card, true) < middle);
   assert.ok(middleMaxHeight(card, false, true) < middle);

@@ -7,12 +7,10 @@ import { Pressable, Text, View } from "react-native";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import {
   followingTierFor,
-  footerCompactFor,
   openAgentIdsFor,
   PICKER_SETTINGS_ID,
   pickerSettings,
   withFollowingTier,
-  withFooterCompact,
   withLastSeenReply,
   withOpenAgentIds,
   withPinned,
@@ -23,7 +21,6 @@ import {
   footerPickerOptions,
   longPressChip,
   pressChip,
-  pressFooterToggle,
   resolveFollowedAgents,
 } from "./footer-model";
 import { cardMaxHeight, footerMaxHeight } from "./card-layout";
@@ -62,7 +59,6 @@ export function FollowedAgentsFooter({
   }, [paseo]);
 
   const workspaceKey = currentAgent?.workspaceId ?? agentId;
-  const compact = settings.status === "ready" ? footerCompactFor(settings.values, workspaceKey) : true;
   const tier = settings.status === "ready" ? followingTierFor(settings.values, workspaceKey) : "here";
   const pinnedAgentIds = settings.status === "ready" ? settings.values.pinnedAgentIds : [];
   const lastSeenByAgent =
@@ -115,17 +111,6 @@ export function FollowedAgentsFooter({
     [settings, writeSettings],
   );
 
-  const setCompact = useCallback(
-    (next: boolean) => {
-      if (settings.status !== "ready") return;
-      void writeSettings({
-        revision: settings.revision,
-        values: withFooterCompact(settings.values, workspaceKey, next),
-      }).catch(() => {});
-    },
-    [settings, writeSettings, workspaceKey],
-  );
-
   const setTier = useCallback(
     (next: "here" | "everywhere") => {
       if (settings.status !== "ready") return;
@@ -166,8 +151,8 @@ export function FollowedAgentsFooter({
       style={{
         gap: 6,
         paddingVertical: 6,
-        maxHeight: compact ? footerMaxHeight(true) : undefined,
-        overflow: compact ? "hidden" : "visible",
+        maxHeight: footerMaxHeight(),
+        overflow: "hidden",
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -210,25 +195,9 @@ export function FollowedAgentsFooter({
             );
           })}
         </View>
-        <Pressable
-          accessibilityLabel={compact ? "Expand followed agents" : "Collapse followed agents"}
-          onPress={() => {
-            const next = pressFooterToggle({
-              mode: compact ? "compact" : "full",
-              expandedAgentIds,
-            });
-            updateExpanded(next.expandedAgentIds);
-            setCompact(next.mode === "compact");
-          }}
-        >
-          <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
-            {compact ? "▸" : "▾"}
-          </Text>
-        </Pressable>
       </View>
 
-      {compact ? (
-        <>
+
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -246,14 +215,14 @@ export function FollowedAgentsFooter({
                 theme={theme}
                 onPress={() => {
                   const next = pressChip(
-                    { mode: compact ? "compact" : "full", expandedAgentIds },
+                    { expandedAgentIds },
                     agent.id,
                   );
                   updateExpanded(next.expandedAgentIds);
                 }}
                 onLongPress={() => {
                   const next = longPressChip(
-                    { mode: compact ? "compact" : "full", expandedAgentIds },
+                    { expandedAgentIds },
                     agent.id,
                   );
                   updateExpanded(next.expandedAgentIds);
@@ -274,13 +243,13 @@ export function FollowedAgentsFooter({
               agent={expandedAgent}
               fromAgentId={agentId}
               hostId={host.id}
-              maxHeight={cardMaxHeight(expandedAgents.length, true)}
+              maxHeight={cardMaxHeight(expandedAgents.length)}
               theme={theme}
               pinned={pinnedAgentIds.includes(expandedAgent.id)}
               onTogglePin={togglePin}
               onCollapse={() => {
                 const next = closeExpandedCard(
-                  { mode: compact ? "compact" : "full", expandedAgentIds },
+                  { expandedAgentIds },
                   expandedAgent.id,
                 );
                 updateExpanded(next.expandedAgentIds);
@@ -289,29 +258,6 @@ export function FollowedAgentsFooter({
               playAudio={playAudio}
             />
           ))}
-        </>
-      ) : (
-        resolution.followed.map((agent) => (
-          <FollowedAgentCard
-            key={agent.id}
-            agent={agent}
-            fromAgentId={agentId}
-            hostId={host.id}
-            maxHeight={cardMaxHeight(1, false)}
-            theme={theme}
-            pinned={pinnedAgentIds.includes(agent.id)}
-            onTogglePin={togglePin}
-            onReplySeen={(timestamp) => markSeen(agent.id, timestamp)}
-            playAudio={playAudio}
-          />
-        ))
-      )}
-
-      {!compact && resolution.overflow > 0 ? (
-        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-          +{resolution.overflow} more followed agent{resolution.overflow === 1 ? "" : "s"}
-        </Text>
-      ) : null}
 
       {adding ? (
         <View style={{ gap: 4 }}>
@@ -353,10 +299,6 @@ export function FollowedAgentsFooter({
             </Text>
           ) : null}
         </View>
-      ) : !compact ? (
-        <Pressable onPress={() => setAdding(true)}>
-          <Text style={{ color: theme.colors.accent, fontSize: 12 }}>Add agent</Text>
-        </Pressable>
       ) : null}
     </View>
   );

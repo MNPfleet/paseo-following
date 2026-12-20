@@ -1,6 +1,6 @@
 /** Small, bounded cards so two open cards cannot push the composer away. */
-export function cardMaxHeight(openCount: number, compact: boolean): number {
-  const base = compact ? 300 : 360;
+export function cardMaxHeight(openCount: number): number {
+  const base = 300;
   if (openCount > 1) return Math.min(base, 220);
   return base;
 }
@@ -27,6 +27,6 @@ export function tailRowLimit(middleHeight: number, replyOpen: boolean): number {
   return Math.max(0, Math.floor((middleHeight - reservedForReply) / 20));
 }
 
-export function footerMaxHeight(compact: boolean): number {
-  return compact ? 520 : 620;
+export function footerMaxHeight(): number {
+  return 520;
 }

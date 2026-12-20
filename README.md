@@ -97,9 +97,8 @@ Interactive agent chats get one compact, read-only footer item:
   chip (or opening the agent) clears it. Tapping opens exactly one card
   (replacing any other); long-pressing a second adds it alongside, up to two,
   and a third long-press is ignored. The `+` chip adds an agent. The status pill
-  in each card header closes that card. The footer chevron separately switches
-  between the row and the full card list; that choice, the tier, the open cards,
-  and the last-seen markers are remembered in plugin settings.
+  in each card header closes that card. The tier, the open cards, and the
+  last-seen markers are remembered in plugin settings.
 - **Instant reply:** each card has a Reply affordance that expands to a short
   input, quick chips, and Send. It queues the message to that one agent
   (`activeTurnBehavior: "queue"`, never interrupting), shows sending/sent/failed
@@ -132,7 +131,7 @@ shared/parse.ts         pure /to argument parser
 shared/resolve.ts       pure alias resolver (exact/prefix/substring, workspaces)
 shared/receipt.ts       receipt schema, formatter, deep-link helper
 shared/contracts.ts     defineRpc contract shared by client and server
-shared/settings.ts      plugin settings schema/helpers (picker recents, pins, footer mode/open cards, last-seen replies, speech voice)
+shared/settings.ts      plugin settings schema/helpers (picker recents, pins, open cards, last-seen replies, speech voice)
 shared/text.ts          shared markdown, whitespace, and truncation helpers
 shared/agent-status.ts  AgentStatus union and the one status-to-label/tone mapping
 shared/agent-reference.ts one id/name/workspace shape used across client and server
