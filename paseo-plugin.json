@@ -4,5 +4,8 @@
   "description": "Pursue several ideas in parallel: each agent keeps its own workspace and context, while one footer lets you follow, read, reply and route between them.",
   "requirements": {
     "paseo": ">=0.21.4"
-  }
+  },
+  "media": [
+    "assets/interface-following.png"
+  ]
 }
