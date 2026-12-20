@@ -17,6 +17,7 @@ import { pickerSettings } from "../shared/settings";
 import { prepareSpeechText, resolveSpeechVoice } from "../shared/speech";
 import { toAliasAgents } from "../shared/resolve";
 import { handleRoute } from "./route";
+import { deliverReply } from "./reply-delivery";
 import { listPiperVoices, renderSpeechWav } from "./speech";
 import { appendRoutingRecord, resolveRoutingLogPath } from "./store";
 
@@ -88,25 +89,10 @@ export function contribute(server: PluginServerContext) {
       deliveryState: "queued" as const,
       error: null,
     };
-    try {
-      await paseo.agents.ref(recipientId).send(text, { activeTurnBehavior: "queue" });
-    } catch (sendError) {
-      await appendRoutingRecord(logPath, {
-        ...record,
-        deliveryState: "failed",
-        error: errorMessage(sendError),
-      }).catch(() => {});
-      return { ok: false, error: `Reply failed: ${errorMessage(sendError)}` };
-    }
-    try {
-      await appendRoutingRecord(logPath, record);
-    } catch (persistError) {
-      return {
-        ok: false,
-        error: `Reply was delivered, but the routing record could not be saved: ${errorMessage(persistError)}`,
-      };
-    }
-    return { ok: true, error: null };
+    return deliverReply(record, {
+      send: () => paseo.agents.ref(recipientId).send(text, { activeTurnBehavior: "queue" }),
+      persist: (entry) => appendRoutingRecord(logPath, entry),
+    });
   });
 
   server.handle(listSpeechVoicesRpc, async () => ({
