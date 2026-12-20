@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardMenuItems, cardViewReducer, INITIAL_CARD_VIEW } from "./card-view";
+import { cardContentFor, cardMenuItems, cardViewReducer, INITIAL_CARD_VIEW } from "./card-view";
 
 test("Skim is the default and the segmented control switches to Full and back", () => {
   assert.equal(INITIAL_CARD_VIEW.mode, "skim");
@@ -25,4 +25,10 @@ test("the inline row holds Pin, Read aloud, and Open chat, and an action closes 
   assert.equal(cardMenuItems({ pinned: true, readLabel: "Speaking…" })[0].label, "Unpin");
   const open = cardViewReducer(INITIAL_CARD_VIEW, { type: "toggle-menu" });
   assert.equal(cardViewReducer(open, { type: "menu-action", action: "open" }).menuOpen, false);
+});
+
+test("Skim shows the summary and no rows; Full shows every row and no summary", () => {
+  const rows = [{ id: "1" }, { id: "2" }, { id: "3" }];
+  assert.deepEqual(cardContentFor("skim", rows), { showSummary: true, messages: [] });
+  assert.deepEqual(cardContentFor("full", rows), { showSummary: false, messages: rows });
 });

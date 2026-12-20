@@ -7,7 +7,7 @@ import type { AgentPillTone } from "../shared/agent-status";
 import { agentReplyRpc, renderSpeechRpc } from "../shared/contracts";
 import { receiptDeepLink } from "../shared/receipt";
 import type { AliasAgent } from "../shared/resolve";
-import { middleMaxHeight, tailRowLimit } from "./card-layout";
+import { middleMaxHeight } from "./card-layout";
 import {
   pressReply,
   QUICK_REPLIES,
@@ -20,6 +20,7 @@ import {
   type CardReplyState,
 } from "./card-reply";
 import {
+  cardContentFor,
   cardMenuItems,
   cardViewReducer,
   INITIAL_CARD_VIEW,
@@ -116,8 +117,7 @@ export function FollowedAgentCard({
   const [replyText, setReplyText] = useState("");
   const [replyError, setReplyError] = useState<string | null>(null);
   const replyInput = useRef<React.ComponentRef<typeof TextInput> | null>(null);
-  const full = view.mode === "full";
-  const { entries, error, loading } = useTimelineTail(agent.id, full ? 40 : 6);
+  const { entries, error, loading } = useTimelineTail(agent.id, 100);
   const live = useAgent(agent.id, (snapshot) => ({
     status: snapshot.status,
     requiresAttention: snapshot.requiresAttention,
@@ -131,11 +131,7 @@ export function FollowedAgentCard({
     [entries, agent.title, agent.id],
   );
   const middleHeight = middleMaxHeight(maxHeight, replyRowVisible(replyState), view.menuOpen);
-  const maxTailRows = tailRowLimit(middleHeight, replyRowVisible(replyState));
-  const messages = useMemo(() => {
-    if (!full || maxTailRows === 0) return [];
-    return cardMessages.slice(-maxTailRows);
-  }, [cardMessages, full, maxTailRows]);
+  const content = useMemo(() => cardContentFor(view.mode, cardMessages), [view.mode, cardMessages]);
   const reply = useMemo(
     () => [...cardMessages].reverse().find((message) => message.role === "agent") ?? null,
     [cardMessages],
@@ -267,43 +263,7 @@ export function FollowedAgentCard({
       </Text>
 
       {closed ? null : (
-        <ScrollView
-          style={{ maxHeight: middleHeight }}
-          contentContainerStyle={{ gap: 6 }}
-        >
-          <Pressable onPress={() => dispatch({ type: "toggle-details" })} style={{ gap: 3 }}>
-            {error ? (
-              <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{error}</Text>
-            ) : loading && entries.length === 0 ? (
-              <View
-                style={{
-                  height: 48,
-                  borderRadius: 6,
-                  backgroundColor: theme.colors.surface2,
-                  opacity: 0.6,
-                }}
-              />
-            ) : summary?.headline ? (
-              <View style={{ gap: 2 }}>
-                <Text
-                  style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}
-                  numberOfLines={2}
-                >
-                  {summary.headline}
-                </Text>
-                {summary.bullets.map((bullet, index) => (
-                  <Text
-                    key={`${index}:${bullet}`}
-                    style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}
-                    numberOfLines={2}
-                  >
-                    • {bullet}
-                  </Text>
-                ))}
-              </View>
-            ) : null}
-          </Pressable>
-
+        <>
           <View
             style={{
               flexDirection: "row",
@@ -342,22 +302,60 @@ export function FollowedAgentCard({
             })}
           </View>
 
-          {full ? (
-            <View>
-              {messages.map((message) => (
-                <Text key={message.id} style={{ color: theme.colors.foreground, fontSize: 12 }}>
-                  <Text style={{ color: theme.colors.foregroundMuted }}>{message.speaker}: </Text>
-                  {message.text}
-                </Text>
-              ))}
-            </View>
-          ) : null}
+          <ScrollView
+            style={{ maxHeight: middleHeight }}
+            contentContainerStyle={{ flexGrow: 1, gap: 6 }}
+          >
+            <Pressable
+              onPress={() => dispatch({ type: "toggle-details" })}
+              style={{ gap: 6, flexGrow: 1 }}
+            >
+              {error ? (
+                <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{error}</Text>
+              ) : loading && entries.length === 0 ? (
+                <View
+                  style={{
+                    height: 48,
+                    borderRadius: 6,
+                    backgroundColor: theme.colors.surface2,
+                    opacity: 0.6,
+                  }}
+                />
+              ) : content.showSummary ? (
+                summary?.headline ? (
+                  <View style={{ gap: 2 }}>
+                    <Text
+                      style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}
+                      numberOfLines={2}
+                    >
+                      {summary.headline}
+                    </Text>
+                    {summary.bullets.map((bullet, index) => (
+                      <Text
+                        key={`${index}:${bullet}`}
+                        style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}
+                        numberOfLines={2}
+                      >
+                        • {bullet}
+                      </Text>
+                    ))}
+                  </View>
+                ) : null
+              ) : (
+                content.messages.map((message) => (
+                  <Text key={message.id} style={{ color: theme.colors.foreground, fontSize: 12 }}>
+                    <Text style={{ color: theme.colors.foregroundMuted }}>{message.speaker}: </Text>
+                    {message.text}
+                  </Text>
+                ))
+              )}
 
-          {readError ? (
-            <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{readError}</Text>
-          ) : null}
-
-        </ScrollView>
+              {readError ? (
+                <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{readError}</Text>
+              ) : null}
+            </Pressable>
+          </ScrollView>
+        </>
       )}
           {replyRowVisible(replyState) ? (
             <View style={{ gap: 4 }}>

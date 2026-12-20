@@ -5,7 +5,6 @@ import {
   fixedChromeHeight,
   footerMaxHeight,
   middleMaxHeight,
-  tailRowLimit,
 } from "./card-layout";
 
 test("two open cards get a shorter bound than one, and the footer fits both", () => {
@@ -22,6 +21,4 @@ test("the middle shrinks when the reply editor opens, and tail rows shrink too",
   const middle = middleMaxHeight(card);
   assert.ok(middleMaxHeight(card, true) < middle);
   assert.ok(middleMaxHeight(card, false, true) < middle);
-  assert.ok(tailRowLimit(middle, true) < tailRowLimit(middle, false));
-  assert.equal(tailRowLimit(0, true), 0);
 });

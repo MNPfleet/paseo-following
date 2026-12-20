@@ -50,3 +50,18 @@ export function cardViewReducer(state: CardViewState, event: CardViewEvent): Car
       return { ...state, menuOpen: false };
   }
 }
+
+export interface CardContent<Message> {
+  showSummary: boolean;
+  messages: readonly Message[];
+}
+
+/** Skim is summary-only; Full is the complete message list without the summary. */
+export function cardContentFor<Message>(
+  mode: CardMode,
+  messages: readonly Message[],
+): CardContent<Message> {
+  return mode === "full"
+    ? { showSummary: false, messages }
+    : { showSummary: true, messages: [] };
+}

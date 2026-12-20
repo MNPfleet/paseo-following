@@ -21,12 +21,6 @@ export function middleMaxHeight(
   return Math.max(48, cardHeight - FIXED_CHROME_HEIGHT - reserved);
 }
 
-/** Rows of tail worth rendering inside the middle, leaving room for the reply editor. */
-export function tailRowLimit(middleHeight: number, replyOpen: boolean): number {
-  const reservedForReply = replyOpen ? 80 : 0;
-  return Math.max(0, Math.floor((middleHeight - reservedForReply) / 20));
-}
-
 export function footerMaxHeight(): number {
   return 520;
 }
