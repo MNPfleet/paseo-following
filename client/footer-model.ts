@@ -86,11 +86,14 @@ export interface ChatTimelineItemLike {
   type?: string;
   text?: string;
   message?: string;
+  messageId?: string;
 }
 
 export interface ChatTimelineEntry {
   timestamp?: string;
   seqStart?: number;
+  seqEnd?: number;
+  messageId?: string;
   item?: ChatTimelineItemLike;
 }
 
@@ -107,9 +110,9 @@ export function timelineMessages(
   agentName: string,
 ): ChatMessage[] {
   const messages: ChatMessage[] = [];
-  entries.forEach((entry, index) => {
+  for (const entry of entries) {
     const item = entry.item;
-    if (!item?.type) return;
+    if (!item?.type) continue;
     const role: ChatMessage["role"] | null =
       item.type === "assistant_message"
         ? "agent"
@@ -118,25 +121,24 @@ export function timelineMessages(
           : item.type === "error" || item.type === "notification"
             ? "system"
             : null;
-    if (!role) return;
+    if (!role) continue;
     const speaker =
       role === "captain" ? "Captain" : role === "system" ? "System" : agentName;
-    const text = (item.text ?? item.message ?? "").trim();
-    if (!text) return;
+    const text = item.text ?? item.message ?? "";
+    if (!text.trim()) continue;
     const timestamp = entry.timestamp ?? "";
-    messages.push({
-      id: `${entry.seqStart ?? timestamp}:${index}:${item.type}`,
-      role,
-      speaker,
-      text,
-      timestamp,
-    });
-  });
-  return messages.sort(
-    (a, b) =>
-      (Date.parse(a.timestamp) || 0) - (Date.parse(b.timestamp) || 0) ||
-      a.id.localeCompare(b.id),
-  );
+    const id =
+      item.messageId ??
+      entry.messageId ??
+      (entry.seqStart !== undefined ? `seq:${entry.seqStart}:${item.type}` : `${timestamp}:${item.type}`);
+    const existing = messages.find((message) => message.id === id);
+    if (existing) {
+      existing.text = text.startsWith(existing.text) ? text : `${existing.text}${text}`;
+      continue;
+    }
+    messages.push({ id, role, speaker, text, timestamp });
+  }
+  return messages;
 }
 
 export const MAX_INLINE_CARDS = 2;

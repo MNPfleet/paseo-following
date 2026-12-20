@@ -14,6 +14,7 @@ import {
   latestAgentReplyTimestamp,
   longPressChip,
   mapAgentStatus,
+  timelineMessages,
   mapAgentStatusPill,
   pressChip,
   resolveFollowedAgents,
@@ -240,4 +241,19 @@ test("chip initials and dot tones", () => {
   assert.equal(chipDotTone({ status: "idle" }), "idle");
   assert.equal(chipDotTone({ status: "closed" }), "idle");
   assert.equal(chipDotTone({ status: "error" }), "error");
+});
+
+test("streaming assistant fragments merge by stable message id in daemon order", () => {
+  const messages = timelineMessages(
+    [
+      { timestamp: "2026-01-01T00:00:01.000Z", seqStart: 1, item: { type: "assistant_message", text: "Hello ", messageId: "m1" } },
+      { timestamp: "2026-01-01T00:00:02.000Z", seqStart: 2, item: { type: "assistant_message", text: "world", messageId: "m1" } },
+      { timestamp: "2026-01-01T00:00:03.000Z", seqStart: 3, item: { type: "assistant_message", text: "next", messageId: "m2" } },
+    ],
+    "Ellis",
+  );
+  assert.deepEqual(messages.map((message) => [message.id, message.text]), [
+    ["m1", "Hello world"],
+    ["m2", "next"],
+  ]);
 });
