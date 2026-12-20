@@ -16,6 +16,7 @@ import {
   longPressChip,
   mapAgentStatus,
   compactChipWindow,
+  visibleFollowingAgents,
   ringToneForAgent,
   tierMenuItems,
   timelineMessages,
@@ -299,4 +300,18 @@ test("tier menu labels are ordered and mark the current tier", () => {
     { tier: "main", label: "Main", selected: true },
     { tier: "everywhere", label: "Everywhere", selected: false },
   ]);
+});
+
+test("open agent chips are hidden by default and filled on request", () => {
+  const agents = [agent("a1"), agent("a2")];
+  assert.deepEqual(
+    visibleFollowingAgents(agents, ["a1"], "hidden").map((entry) => entry.id),
+    ["a2"],
+  );
+  assert.deepEqual(
+    visibleFollowingAgents(agents, ["a1"], "filled").map((entry) => entry.id),
+    ["a1", "a2"],
+  );
+  assert.equal(compactChipWindow(visibleFollowingAgents(agents, ["a1"], "hidden")).visible.length, 1);
+  assert.equal(compactChipWindow(visibleFollowingAgents(agents, ["a1"], "filled")).visible.length, 2);
 });

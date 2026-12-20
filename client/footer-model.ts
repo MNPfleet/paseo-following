@@ -212,6 +212,19 @@ export function cardToneForRing(tone: RingTone): CardStatusTone {
   return tone === "active" ? "active" : tone;
 }
 
+export type OpenAgentChipStyle = "hidden" | "filled";
+
+/** Hidden removes every open agent's chip; Filled keeps it (the chip renders filled). */
+export function visibleFollowingAgents(
+  agents: readonly AliasAgent[],
+  expandedAgentIds: readonly string[],
+  style: OpenAgentChipStyle,
+): AliasAgent[] {
+  return style === "hidden"
+    ? agents.filter((agent) => !expandedAgentIds.includes(agent.id))
+    : [...agents];
+}
+
 export interface CompactChipWindow {
   visible: AliasAgent[];
   overflow: number;

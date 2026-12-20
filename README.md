@@ -125,8 +125,10 @@ Interactive agent chats get one compact, read-only footer item:
 - **Following row style:** Compact (default) is a 52px row of avatar rings with
   initials and status dots, a dashed `+` chip, and an eye/tier pill that opens a
   Here/Main/Everywhere menu. Detailed shows the labelled chips with a segmented
-  tier control. Here shows followed agents in this workspace, Main shows only
-  pinned agents, and Everywhere shows all of them; pinned agents are not
+  tier control. The **Open agent chip** setting keeps an open agent's chip
+  Hidden (default) or shows it Filled. Here shows followed agents in this
+  workspace, Main shows only pinned agents, and Everywhere shows all of them;
+  pinned agents are not
   excluded from Here or Everywhere. Agents from another workspace get a dashed
   avatar ring. A chip lights when
   that agent has a reply newer than the stored last-seen marker; tapping the

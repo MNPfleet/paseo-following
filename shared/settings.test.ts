@@ -152,3 +152,12 @@ test("Following row style defaults to Compact and round-trips Detailed", () => {
     "detailed",
   );
 });
+
+test("open agent chip defaults to Hidden and round-trips Filled", () => {
+  assert.equal(PickerSettingsSchema.parse({}).openAgentChipStyle, "hidden");
+  assert.equal(
+    PickerSettingsSchema.parse(JSON.parse(JSON.stringify({ openAgentChipStyle: "filled" })))
+      .openAgentChipStyle,
+    "filled",
+  );
+});

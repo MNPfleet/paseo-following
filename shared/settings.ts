@@ -35,6 +35,8 @@ export const PickerSettingsSchema = z.object({
   fullViewMode: z.enum(["reply-to-last", "latest"]).default("reply-to-last"),
   /** Compact = avatar-only row with a tier menu; Detailed = labelled chips + segmented tiers. */
   followingRowStyle: z.enum(["compact", "detailed"]).default("compact"),
+  /** Hide an open agent's chip, or keep it shown filled. */
+  openAgentChipStyle: z.enum(["hidden", "filled"]).default("hidden"),
   /** Close an open card after this much inactivity. */
   cardIdleTimeout: z.enum(CARD_IDLE_TIMEOUTS).default("2m"),
   /** Tier used for workspaces without their own Here/Everywhere choice. */

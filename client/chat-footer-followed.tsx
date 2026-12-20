@@ -29,6 +29,7 @@ import {
   longPressChip,
   pressChip,
   resolveFollowedAgents,
+  visibleFollowingAgents,
   tierMenuItems,
 } from "./footer-model";
 import { footerMaxHeight } from "./card-layout";
@@ -116,7 +117,13 @@ export function FollowedAgentsFooter({
     () => filterFollowedByTier(resolution.followed, workspaceKey, tier, pinnedAgentIds),
     [resolution.followed, workspaceKey, tier, pinnedAgentIds],
   );
-  const compactWindow = useMemo(() => compactChipWindow(tierAgents, 6), [tierAgents]);
+  const openAgentChipStyle =
+    settings.status === "ready" ? settings.values.openAgentChipStyle : "hidden";
+  const followingAgents = useMemo(
+    () => visibleFollowingAgents(tierAgents, expandedAgentIds, openAgentChipStyle),
+    [tierAgents, expandedAgentIds, openAgentChipStyle],
+  );
+  const compactWindow = useMemo(() => compactChipWindow(followingAgents, 6), [followingAgents]);
   const followingRowStyle =
     settings.status === "ready" ? settings.values.followingRowStyle : "compact";
   const pickerSections = useMemo(
@@ -482,7 +489,7 @@ export function FollowedAgentsFooter({
             style={{ flexGrow: 0 }}
             contentContainerStyle={{ gap: 8, alignItems: "center" }}
           >
-            {tierAgents.map((agent) => (
+            {followingAgents.map((agent) => (
               <FollowedAgentChip
                 key={agent.id}
                 agent={agent}

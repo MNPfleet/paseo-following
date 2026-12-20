@@ -89,6 +89,16 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
               onValueChange={(defaultFollowingTier) => patch({ defaultFollowingTier })}
             />
             <SettingsSelect
+              label="Open agent chip"
+              hint="Hidden removes the chip while its card is open; Filled keeps it highlighted."
+              value={values.openAgentChipStyle}
+              options={[
+                { value: "hidden", label: "Hidden" },
+                { value: "filled", label: "Filled" },
+              ]}
+              onValueChange={(openAgentChipStyle) => patch({ openAgentChipStyle })}
+            />
+            <SettingsSelect
               label="Following row style"
               hint="Compact shows avatar rings and a tier menu; Detailed shows labels and segmented tiers."
               value={values.followingRowStyle}
