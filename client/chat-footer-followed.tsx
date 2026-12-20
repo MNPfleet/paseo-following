@@ -132,9 +132,6 @@ export function FollowedAgentsFooter({
   const quickWorkspaceName =
     agents.find((agent) => agent.workspaceId === workspaceKey)?.workspaceName ??
     "Unnamed workspace";
-  const expandedAgents = expandedAgentIds
-    .map((id) => tierAgents.find((agent) => agent.id === id))
-    .filter((agent): agent is AliasAgent => Boolean(agent));
 
   const composers = useComposers({ agentId });
   const composer = composers[0] ?? null;
@@ -269,6 +266,28 @@ export function FollowedAgentsFooter({
     [settings, writeSettings, workspaceKey],
   );
 
+  const openChip = useCallback(
+    (targetId: string) => {
+      const next = pressChip({ expandedAgentIds }, targetId);
+      updateExpanded(next.expandedAgentIds);
+    },
+    [expandedAgentIds, updateExpanded],
+  );
+  const addChip = useCallback(
+    (targetId: string) => {
+      const next = longPressChip({ expandedAgentIds }, targetId);
+      updateExpanded(next.expandedAgentIds);
+    },
+    [expandedAgentIds, updateExpanded],
+  );
+  const closeCard = useCallback(
+    (targetId: string) => {
+      const next = closeExpandedCard({ expandedAgentIds }, targetId);
+      updateExpanded(next.expandedAgentIds);
+    },
+    [expandedAgentIds, updateExpanded],
+  );
+
   if (currentAgent?.background) return null;
 
   return (
@@ -338,21 +357,9 @@ export function FollowedAgentsFooter({
                 open={expandedAgentIds.includes(agent.id)}
                 lastSeen={lastSeenByAgent[agent.id] ?? null}
                 theme={theme}
-                onPress={() => {
-                  const next = pressChip(
-                    { expandedAgentIds },
-                    agent.id,
-                  );
-                  updateExpanded(next.expandedAgentIds);
-                }}
-                onLongPress={() => {
-                  const next = longPressChip(
-                    { expandedAgentIds },
-                    agent.id,
-                  );
-                  updateExpanded(next.expandedAgentIds);
-                }}
-                onSeen={(timestamp) => markSeen(agent.id, timestamp)}
+                onPress={openChip}
+                onLongPress={addChip}
+                onSeen={markSeen}
               />
             ))}
             <Pressable
@@ -369,25 +376,19 @@ export function FollowedAgentsFooter({
               <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>Add</Text>
             </Pressable>
           </ScrollView>
-          {expandedAgents.map((expandedAgent) => (
+          {expandedAgentIds.map((expandedAgentId) => (
             <FollowedAgentCard
-              key={expandedAgent.id}
-              agent={expandedAgent}
+              key={expandedAgentId}
+              agentId={expandedAgentId}
               fromAgentId={agentId}
               hostId={host.id}
               footerBudget={footerMaxHeight()}
-              openCardCount={expandedAgents.length}
+              openCardCount={expandedAgentIds.length}
               theme={theme}
-              pinned={pinnedAgentIds.includes(expandedAgent.id)}
+              pinned={pinnedAgentIds.includes(expandedAgentId)}
               onTogglePin={togglePin}
-              onCollapse={() => {
-                const next = closeExpandedCard(
-                  { expandedAgentIds },
-                  expandedAgent.id,
-                );
-                updateExpanded(next.expandedAgentIds);
-              }}
-              onReplySeen={(timestamp) => markSeen(expandedAgent.id, timestamp)}
+              onCollapse={closeCard}
+              onReplySeen={markSeen}
               playAudio={playAudio}
               quickReplies={quickReplies}
             />

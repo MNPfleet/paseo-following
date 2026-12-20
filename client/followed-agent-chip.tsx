@@ -1,5 +1,6 @@
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { useAgent } from "@getpaseo/plugin/client";
+import { memo } from "react";
 import { Pressable, Text } from "react-native";
 import type { AliasAgent } from "../shared/resolve";
 import type { FollowingTier } from "../shared/settings";
@@ -23,7 +24,7 @@ function dotTone(tone: ReturnType<typeof chipDotTone>): CardStatusTone {
   return "muted";
 }
 
-export function FollowedAgentChip({
+export const FollowedAgentChip = memo(function FollowedAgentChip({
   agent,
   currentWorkspaceId,
   tier,
@@ -40,16 +41,16 @@ export function FollowedAgentChip({
   open: boolean;
   lastSeen: string | null;
   theme: PluginChatFooterItemProps["theme"];
-  onPress(): void;
-  onLongPress(): void;
-  onSeen(timestamp: string): void;
+  onPress(agentId: string): void;
+  onLongPress(agentId: string): void;
+  onSeen(agentId: string, timestamp: string): void;
 }) {
   const live = useAgent(agent.id, (snapshot) => ({
     status: snapshot.status,
     requiresAttention: snapshot.requiresAttention,
     lastActivityAt: snapshot.lastActivityAt,
   }));
-  const { entries } = useTimelineTail(agent.id, 10);
+  const { entries } = useTimelineTail(agent.id);
   const name = agent.title?.trim() || agent.id;
   const status = mapAgentStatus(live ?? agent);
   const unread = hasUnreadReply(entries, lastSeen, name);
@@ -59,10 +60,10 @@ export function FollowedAgentChip({
       accessibilityLabel={`${name}${unread ? ", new reply" : ""}${status.label === "Needs attention" ? ", needs attention" : ""}`}
       onPress={() => {
         const latest = latestAgentReplyTimestamp(entries, name);
-        if (latest && unread) onSeen(latest);
-        onPress();
+        if (latest && unread) onSeen(agent.id, latest);
+        onPress(agent.id);
       }}
-      onLongPress={onLongPress}
+      onLongPress={() => onLongPress(agent.id)}
       delayLongPress={450}
       style={{ width: 68, alignItems: "center", gap: 2 }}
     >
@@ -88,4 +89,4 @@ export function FollowedAgentChip({
       </Text>
     </Pressable>
   );
-}
+});

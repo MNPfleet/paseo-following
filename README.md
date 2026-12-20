@@ -107,10 +107,12 @@ Interactive agent chats get one compact, read-only footer item:
   editor opens in the fixed region directly
   above the bottom row, focuses its input, and shrinks the middle so no row is cut
   off.
-- **Live reads** use a tail `timeline.refetch` and `timeline.subscribe`.
-  `subscription_restored`, `replacement`, and `rewind` trigger a refetch; ordinary
-  timeline events append locally. Subscriptions are released on unmount or agent
-  change. There is no polling and no server hook.
+- **Live reads** go through one shared, ref-counted per-agent timeline store:
+  cards and chips read the same tail refetch and subscription, warm entries seed
+  the first paint, stable message ids merge streaming fragments, and an LRU
+  drops idle agents. `subscription_restored` and `replacement` refetch a small
+  recent page; `rewind` is applied locally. Subscriptions are released when the
+  last subscriber unmounts. There is no polling and no server hook.
 - **Compact by default:** the Following row has a Here/Main/Everywhere segmented
   control (persisted per workspace). Here shows followed agents in this
   workspace, Main shows only pinned agents, and Everywhere shows all of them;

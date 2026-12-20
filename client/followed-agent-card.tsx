@@ -1,7 +1,7 @@
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
-import { openExternalUrl, useAgent, useRpc } from "@getpaseo/plugin/client";
+import { openExternalUrl, useAgent, useRpc, useWorkspace } from "@getpaseo/plugin/client";
 import { Icon, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { AgentPillTone } from "../shared/agent-status";
 import { agentReplyRpc, renderSpeechRpc } from "../shared/contracts";
@@ -25,8 +25,7 @@ import {
   INITIAL_CARD_VIEW,
   type CardMenuActionId,
 } from "./card-view";
-import { annotateCached } from "./annotation-cache";
-import { buildAnnotatedSegments } from "./annotate-message";
+import { annotatedSegmentsCached } from "./annotation-cache";
 import { mapAgentStatusPill, timelineMessages } from "./footer-model";
 import { formatRelativeTime } from "./picker-model";
 import {
@@ -85,8 +84,8 @@ function SquareButton({
   );
 }
 
-export function FollowedAgentCard({
-  agent,
+export const FollowedAgentCard = memo(function FollowedAgentCard({
+  agentId,
   fromAgentId,
   hostId,
   theme,
@@ -99,7 +98,7 @@ export function FollowedAgentCard({
   playAudio,
   quickReplies,
 }: {
-  agent: AliasAgent;
+  agentId: string;
   fromAgentId: string;
   hostId: string;
   theme: PluginChatFooterItemProps["theme"];
@@ -107,8 +106,8 @@ export function FollowedAgentCard({
   openCardCount: number;
   pinned: boolean;
   onTogglePin(agentId: string, pinned: boolean): void;
-  onCollapse?: () => void;
-  onReplySeen?: (timestamp: string) => void;
+  onCollapse?: (agentId: string) => void;
+  onReplySeen?: (agentId: string, timestamp: string) => void;
   playAudio: PlayAudio;
   quickReplies: readonly string[];
 }) {
@@ -122,14 +121,25 @@ export function FollowedAgentCard({
   const [replyText, setReplyText] = useState("");
   const [replyError, setReplyError] = useState<string | null>(null);
   const replyInput = useRef<React.ComponentRef<typeof TextInput> | null>(null);
-  const { entries, error, loading } = useTimelineTail(agent.id, 100);
-  const live = useAgent(agent.id, (snapshot) => ({
-    status: snapshot.status,
-    requiresAttention: snapshot.requiresAttention,
-    lastActivityAt: snapshot.lastActivityAt,
-  }));
+  const { entries, error, loading } = useTimelineTail(agentId);
+  const liveStatus = useAgent(agentId, (snapshot) => snapshot.status);
+  const liveAttention = useAgent(agentId, (snapshot) => snapshot.requiresAttention);
+  const liveTitle = useAgent(agentId, (snapshot) => snapshot.title);
+  const liveWorkspaceId = useAgent(agentId, (snapshot) => snapshot.workspaceId);
+  const liveWorkspaceName = useWorkspace(liveWorkspaceId ?? "", (workspace) => workspace.name);
+  const lastActivityAt = useAgent(agentId, (snapshot) => snapshot.lastActivityAt);
+  const agent: AliasAgent = {
+    id: agentId,
+    title: liveTitle ?? null,
+    labels: {},
+    status: liveStatus ?? "idle",
+    archivedAt: null,
+    workspaceId: liveWorkspaceId ?? null,
+    workspaceName: liveWorkspaceName ?? null,
+    requiresAttention: liveAttention === true,
+  };
 
-  const pill = mapAgentStatusPill(live ?? agent);
+  const pill = mapAgentStatusPill(agent);
   const pillTint = pillColor(pill.tone, theme.colors);
   const cardMessages = useMemo(
     () => timelineMessages(entries, agent.title ?? agent.id),
@@ -146,15 +156,12 @@ export function FollowedAgentCard({
     () => [...cardMessages].reverse().find((message) => message.role === "agent") ?? null,
     [cardMessages],
   );
-  const annotation = useMemo(
-    () => (reply ? annotateCached(reply.id, reply.text) : []),
-    [reply?.id, reply?.text],
-  );
+  const streaming = liveStatus === "running";
   const annotated = useMemo(
-    () => (reply ? buildAnnotatedSegments(reply.text, annotation) : []),
-    [reply?.text, annotation],
+    () => (reply && !streaming ? annotatedSegmentsCached(reply.id, reply.text) : []),
+    [reply?.id, reply?.text, streaming],
   );
-  const lastTimestamp = entries[entries.length - 1]?.timestamp ?? live?.lastActivityAt ?? null;
+  const lastTimestamp = entries[entries.length - 1]?.timestamp ?? lastActivityAt ?? null;
   const relative = formatRelativeTime(lastTimestamp, new Date());
   const name = agent.title?.trim() || agent.id;
 
@@ -163,7 +170,7 @@ export function FollowedAgentCard({
   }, [replyState]);
 
   const openChat = useCallback(() => {
-    if (reply?.timestamp) onReplySeen?.(reply.timestamp);
+    if (reply?.timestamp) onReplySeen?.(agentId, reply.timestamp);
     void openExternalUrl(receiptDeepLink(hostId, agent.id));
   }, [reply?.timestamp, onReplySeen, hostId, agent.id]);
 
@@ -239,7 +246,7 @@ export function FollowedAgentCard({
           }
           hitSlop={8}
           onPress={() => {
-            if (onCollapse) onCollapse();
+            if (onCollapse) onCollapse(agentId);
             else setClosed((current) => !current);
           }}
           style={{
@@ -345,7 +352,7 @@ export function FollowedAgentCard({
               ) : content.showSummary ? (
                 reply ? (
                   <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body }}>
-                    {annotated.map((segment) => (
+                    {streaming ? reply.text : annotated.map((segment) => (
                       <Text
                         key={`${segment.start}:${segment.end}`}
                         style={
@@ -485,4 +492,4 @@ export function FollowedAgentCard({
       )}
     </View>
   );
-}
+});

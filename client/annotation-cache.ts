@@ -1,6 +1,13 @@
-import { annotateMessage, type AnnotationSpan } from "./annotate-message";
+import {
+  annotateMessage,
+  buildAnnotatedSegments,
+  type AnnotatedSegment,
+  type AnnotationSpan,
+} from "./annotate-message";
 
-const cache = new Map<string, AnnotationSpan[]>();
+const MAX_CACHE_ENTRIES = 200;
+const spans = new Map<string, AnnotationSpan[]>();
+const segments = new Map<string, AnnotatedSegment[]>();
 
 export function contentHash(text: string): string {
   let hash = 2166136261;
@@ -15,20 +22,56 @@ export function annotationCacheKey(messageId: string, text: string): string {
   return `${messageId}:${contentHash(text)}`;
 }
 
+function get<T>(cache: Map<string, T>, key: string): T | undefined {
+  const value = cache.get(key);
+  if (value !== undefined) {
+    cache.delete(key);
+    cache.set(key, value);
+  }
+  return value;
+}
+
+function set<T>(cache: Map<string, T>, key: string, value: T): void {
+  cache.set(key, value);
+  while (cache.size > MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value as string | undefined;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
+
 /** Annotates once per message id and content; the same array is reused on later renders. */
 export function annotateCached(messageId: string, text: string): AnnotationSpan[] {
   const key = annotationCacheKey(messageId, text);
-  const hit = cache.get(key);
+  const hit = get(spans, key);
   if (hit) return hit;
-  const spans = annotateMessage(text);
-  cache.set(key, spans);
-  return spans;
+  const result = annotateMessage(text);
+  set(spans, key, result);
+  return result;
+}
+
+/** Builds and caches the rendered segments too, so Skim<->Full repaints do no annotation work. */
+export function annotatedSegmentsCached(
+  messageId: string,
+  text: string,
+): AnnotatedSegment[] {
+  const key = annotationCacheKey(messageId, text);
+  const hit = get(segments, key);
+  if (hit) return hit;
+  const result = buildAnnotatedSegments(text, annotateCached(messageId, text));
+  set(segments, key, result);
+  return result;
 }
 
 export function annotationCacheSize(): number {
-  return cache.size;
+  return spans.size;
+}
+
+export function segmentCacheSize(): number {
+  return segments.size;
 }
 
 export function clearAnnotationCache(): void {
-  cache.clear();
+  spans.clear();
+  segments.clear();
 }

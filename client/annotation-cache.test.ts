@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   annotateCached,
+  annotatedSegmentsCached,
   annotationCacheKey,
   annotationCacheSize,
   clearAnnotationCache,
   contentHash,
+  segmentCacheSize,
 } from "./annotation-cache";
 
 test("the cache key depends on message id and content", () => {
@@ -26,4 +28,17 @@ test("repeated annotation returns the cached array until cleared", () => {
   assert.equal(annotationCacheSize(), 2);
   clearAnnotationCache();
   assert.equal(annotationCacheSize(), 0);
+});
+
+test("rendered segments are cached too and both caches are LRU-bounded", () => {
+  clearAnnotationCache();
+  const first = annotatedSegmentsCached("m1", "This is important.");
+  const second = annotatedSegmentsCached("m1", "This is important.");
+  assert.equal(first, second);
+  assert.equal(segmentCacheSize(), 1);
+
+  for (let index = 0; index < 205; index += 1) {
+    annotateCached(`bulk-${index}`, `Important message ${index}.`);
+  }
+  assert.ok(annotationCacheSize() <= 200);
 });
