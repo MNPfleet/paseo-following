@@ -44,6 +44,12 @@ export function resolveSpeechVoice(
 }
 
 /** Argument array only: piper reads the text on stdin and writes a WAV file. */
-export function buildPiperArgs(modelPath: string, outputPath: string): string[] {
-  return ["--model", modelPath, "--output_file", outputPath];
+export function buildPiperArgs(
+  modelPath: string,
+  outputPath: string,
+  lengthScale = 1,
+): string[] {
+  const args = ["--model", modelPath, "--output_file", outputPath];
+  if (lengthScale !== 1) args.push("--length-scale", String(lengthScale));
+  return args;
 }

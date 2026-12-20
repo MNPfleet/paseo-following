@@ -51,6 +51,7 @@ export async function listPiperVoices(
 export interface RenderSpeechOptions {
   timeoutMs?: number;
   piperBin?: string;
+  lengthScale?: number;
 }
 
 function runPiper(
@@ -59,9 +60,10 @@ function runPiper(
   outputPath: string,
   piperBin: string,
   timeoutMs: number,
+  lengthScale: number,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(piperBin, buildPiperArgs(modelPath, outputPath), {
+    const child = spawn(piperBin, buildPiperArgs(modelPath, outputPath, lengthScale), {
       stdio: ["pipe", "ignore", "pipe"],
     });
     let stderr = "";
@@ -111,6 +113,7 @@ export async function renderSpeechWav(
       outputPath,
       options.piperBin ?? PIPER_BIN,
       options.timeoutMs ?? 20_000,
+      options.lengthScale ?? 1,
     );
     return await readFile(outputPath);
   } finally {

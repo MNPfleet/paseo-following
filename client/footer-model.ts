@@ -54,8 +54,16 @@ export function footerPickerOptions(
   followedIds: readonly string[],
   currentWorkspaceId: string,
   limit = 20,
+  includeClosed = false,
 ) {
-  return buildParticipantOptions(agents, query, followedIds, currentWorkspaceId, limit);
+  return buildParticipantOptions(
+    agents,
+    query,
+    followedIds,
+    currentWorkspaceId,
+    limit,
+    includeClosed,
+  );
 }
 
 export type CardStatusTone = AgentStatusTone;

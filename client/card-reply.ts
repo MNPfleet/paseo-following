@@ -2,8 +2,6 @@ import { MAX_MESSAGE_CHARS } from "../shared/receipt";
 
 export type CardReplyState = "idle" | "composing" | "sending" | "sent" | "failed";
 
-export const QUICK_REPLIES = ["Continue", "Status?"] as const;
-
 export function pressReply(state: CardReplyState): CardReplyState {
   if (state === "sending") return state;
   return state === "composing" ? "idle" : "composing";

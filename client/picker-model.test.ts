@@ -181,3 +181,16 @@ test("participant options dedupe names, cap at 20, and never show a raw workspac
   const unnamed = buildParticipantOptions(agents, "nameless", [], "w1")[0];
   assert.equal(unnamed.primary.workspaceName, "Unnamed workspace");
 });
+
+test("the include-closed option changes picker filtering", () => {
+  const agents = [
+    agent({ id: "open", status: "idle" }),
+    agent({ id: "closed", status: "closed" }),
+  ];
+  const base = { currentWorkspaceId: "w1", includeAllWorkspaces: false };
+  assert.deepEqual(filterPickerAgents(agents, base).map((a) => a.id), ["open"]);
+  assert.deepEqual(
+    filterPickerAgents(agents, { ...base, includeClosed: true }).map((a) => a.id),
+    ["open", "closed"],
+  );
+});

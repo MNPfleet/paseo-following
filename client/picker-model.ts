@@ -45,6 +45,7 @@ export interface PickerFilterOptions {
   currentWorkspaceId: string;
   includeAllWorkspaces: boolean;
   currentAgentId?: string;
+  includeClosed?: boolean;
 }
 
 function timestamp(value: string | null | undefined): number {
@@ -74,7 +75,7 @@ export function filterPickerAgents(
   return agents.filter((agent) => {
     if (options.currentAgentId && agent.id === options.currentAgentId) return false;
     if (agent.archivedAt) return false;
-    if (isClosedStatus(agent.status)) return false;
+    if (isClosedStatus(agent.status) && !options.includeClosed) return false;
     if (!options.includeAllWorkspaces && agent.workspaceId !== options.currentWorkspaceId) return false;
     return true;
   });
@@ -248,10 +249,11 @@ export function buildParticipantOptions(
   existingIds: readonly string[],
   currentWorkspaceId: string,
   limit = 20,
+  includeClosed = false,
 ): PickerTargetGroup[] {
   return buildPickerGroups(
     agents,
-    { currentWorkspaceId, includeAllWorkspaces: true },
+    { currentWorkspaceId, includeAllWorkspaces: true, includeClosed },
     query,
   )
     .filter((group) => !existingIds.includes(group.primary.id))

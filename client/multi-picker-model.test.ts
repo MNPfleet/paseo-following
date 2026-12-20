@@ -39,8 +39,8 @@ test("quick select picks idle agents only, here or everywhere, or clears", () =>
   assert.deepEqual(quickSelection(sections, "clear"), []);
 });
 
-test("unreachable rows are labelled and excluded from idle quick select", () => {
-  const sections = multiPickerSections(agents, "w1", "me");
+test("unreachable rows are labelled when included, and excluded from idle quick select", () => {
+  const sections = multiPickerSections(agents, "w1", "me", true);
   const closed = flattenSections(sections).find((entry) => entry.id === "here-closed");
   assert.ok(closed);
   assert.equal(agentStatusLabel(closed).label, "Unreachable");

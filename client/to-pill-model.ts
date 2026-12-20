@@ -36,9 +36,15 @@ export function suggestedAgents(
   currentWorkspaceId: string,
   currentAgentId?: string,
   cap = 3,
+  includeClosed = false,
 ): AliasAgent[] {
   return agents
-    .filter((agent) => agent.id !== currentAgentId && !agent.archivedAt && agent.status !== "closed")
+    .filter(
+      (agent) =>
+        agent.id !== currentAgentId &&
+        !agent.archivedAt &&
+        (includeClosed || agent.status !== "closed"),
+    )
     .sort(
       (a, b) =>
         Number(b.workspaceId === currentWorkspaceId) - Number(a.workspaceId === currentWorkspaceId) ||

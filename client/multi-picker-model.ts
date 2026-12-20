@@ -29,12 +29,14 @@ export function multiPickerSections(
   agents: readonly AliasAgent[],
   currentWorkspaceId: string,
   currentAgentId?: string,
+  includeClosed = false,
 ): MultiPickerSection[] {
   // One row per name, keeping the most recently active seat; closed agents stay
   // visible so the row can explain that they are unreachable.
   const byName = new Map<string, AliasAgent>();
   for (const agent of agents) {
     if (agent.id === currentAgentId || agent.archivedAt) continue;
+    if (!includeClosed && agent.status === "closed") continue;
     const key = normalizeAlias(agentDisplayName(agent)) || agent.id;
     const existing = byName.get(key);
     if (

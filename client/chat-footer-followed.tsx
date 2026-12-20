@@ -57,6 +57,10 @@ export function FollowedAgentsFooter({
   }));
   const settings = useSettings(pickerSettings);
   const writeSettings = useRpc(settingsRpc(PICKER_SETTINGS_ID).write);
+  const includeBackground =
+    settings.status === "ready" ? settings.values.includeBackgroundAgents : true;
+  const includeClosed =
+    settings.status === "ready" ? settings.values.includeClosedInPickers : false;
   const [agents, setAgents] = useState<AliasAgent[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
@@ -67,7 +71,9 @@ export function FollowedAgentsFooter({
 
   useEffect(() => {
     void Promise.all([
-      paseo.agents.list({ filter: { includeArchived: false, includeBackground: true } }),
+      paseo.agents.list({
+        filter: { includeArchived: false, includeBackground },
+      }),
       paseo.workspaces.list(),
     ])
       .then(([agentList, workspaceList]) => {
@@ -75,13 +81,15 @@ export function FollowedAgentsFooter({
         setAgents(toAliasAgents(agentList.entries, names));
       })
       .catch(() => setAgents([]));
-  }, [paseo]);
+  }, [paseo, includeBackground]);
 
   const workspaceKey = currentAgent?.workspaceId ?? agentId;
   const tier = settings.status === "ready" ? followingTierFor(settings.values, workspaceKey) : "here";
   const pinnedAgentIds = settings.status === "ready" ? settings.values.pinnedAgentIds : [];
   const lastSeenByAgent =
     settings.status === "ready" ? settings.values.lastSeenReplyByAgent : {};
+  const quickReplies =
+    settings.status === "ready" ? settings.values.quickReplyPresets : ["Continue", "Status?"];
   const resolution = useMemo(
     () =>
       resolveFollowedAgents({
@@ -96,8 +104,8 @@ export function FollowedAgentsFooter({
     [resolution.followed, workspaceKey, tier],
   );
   const pickerSections = useMemo(
-    () => multiPickerSections(agents, workspaceKey, agentId),
-    [agents, workspaceKey, agentId],
+    () => multiPickerSections(agents, workspaceKey, agentId, includeClosed),
+    [agents, workspaceKey, agentId, includeClosed],
   );
   const pickerAgents = useMemo(() => flattenSections(pickerSections), [pickerSections]);
   const expandedAgents = expandedAgentIds
@@ -318,6 +326,7 @@ export function FollowedAgentsFooter({
               }}
               onReplySeen={(timestamp) => markSeen(expandedAgent.id, timestamp)}
               playAudio={playAudio}
+              quickReplies={quickReplies}
             />
           ))}
 

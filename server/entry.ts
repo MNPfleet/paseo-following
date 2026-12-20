@@ -30,11 +30,14 @@ export function contribute(server: PluginServerContext) {
   server.handle(routeRpc, async (input, { paseo }) => {
     return handleRoute(input, {
       listAgents: async () => {
+        const state = await settings.read();
+        const includeBackground =
+          state.status === "ready" ? (state.values.includeBackgroundAgents ?? true) : true;
         const [agents, workspaces] = await Promise.all([
           paseo.agents.list({
             filter: {
               includeArchived: true,
-              includeBackground: true,
+              includeBackground,
             },
           }),
           paseo.workspaces.list(),
@@ -116,9 +119,10 @@ export function contribute(server: PluginServerContext) {
     const voices = await listPiperVoices();
     const state = await settings.read();
     const preferred = state.status === "ready" ? state.values.speechVoice : null;
+    const lengthScale = state.status === "ready" ? state.values.speechLengthScale : 1;
     const voice = resolveSpeechVoice(voices, preferred);
     if (!voice) throw new Error("No piper voice is installed.");
-    const wav = await renderSpeechWav(prepared, voice.path);
+    const wav = await renderSpeechWav(prepared, voice.path, { lengthScale });
     return { base64: wav.toString("base64"), mimeType: "audio/wav" as const };
   });
 

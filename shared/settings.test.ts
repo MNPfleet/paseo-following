@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  applySettingsDataAction,
   followingTierFor,
+  parseQuickReplies,
   isPinned,
   lastPickedFor,
   lastSeenReplyFor,
@@ -75,4 +77,61 @@ test("the Here/Everywhere tier persists per workspace and defaults to Here", () 
 test("prefill on card open defaults off and stays configurable", () => {
   assert.equal(PickerSettingsSchema.parse({}).prefillOnCardOpen, false);
   assert.equal(PickerSettingsSchema.parse({ prefillOnCardOpen: true }).prefillOnCardOpen, true);
+});
+
+test("every setting has a default and round-trips through zod", () => {
+  const defaults = PickerSettingsSchema.parse({});
+  assert.equal(defaults.defaultFollowingTier, "here");
+  assert.equal(defaults.includeClosedInPickers, false);
+  assert.equal(defaults.suggestedAgentCount, 3);
+  assert.equal(defaults.includeBackgroundAgents, true);
+  assert.equal(defaults.speechLengthScale, 1);
+  assert.deepEqual(defaults.quickReplyPresets, ["Continue", "Status?"]);
+  assert.equal(defaults.prefillOnCardOpen, false);
+
+  const custom = PickerSettingsSchema.parse({
+    defaultFollowingTier: "everywhere",
+    includeClosedInPickers: true,
+    suggestedAgentCount: 5,
+    includeBackgroundAgents: false,
+    speechLengthScale: 1.5,
+    quickReplyPresets: ["More", "Explain"],
+    speechVoice: "en_US-amy-medium",
+  });
+  assert.equal(custom.defaultFollowingTier, "everywhere");
+  assert.equal(custom.includeClosedInPickers, true);
+  assert.equal(custom.suggestedAgentCount, 5);
+  assert.equal(custom.includeBackgroundAgents, false);
+  assert.equal(custom.speechLengthScale, 1.5);
+  assert.deepEqual(custom.quickReplyPresets, ["More", "Explain"]);
+  assert.equal(custom.speechVoice, "en_US-amy-medium");
+});
+
+test("the default tier is used until a workspace overrides it", () => {
+  const values = PickerSettingsSchema.parse({ defaultFollowingTier: "everywhere" });
+  assert.equal(followingTierFor(values, "w1"), "everywhere");
+  assert.equal(followingTierFor(withFollowingTier(values, "w1", "here"), "w1"), "here");
+  assert.equal(followingTierFor(withFollowingTier(values, "w1", "here"), "w2"), "everywhere");
+});
+
+test("quick replies parse, trim, dedupe, and cap at six", () => {
+  assert.deepEqual(parseQuickReplies(" Continue, Status?\nContinue ,, "), [
+    "Continue",
+    "Status?",
+  ]);
+  assert.deepEqual(parseQuickReplies("a,b,c,d,e,f,g"), ["a", "b", "c", "d", "e", "f"]);
+  assert.deepEqual(parseQuickReplies("   "), []);
+});
+
+test("data actions clear only their own data and reset restores defaults", () => {
+  const values = PickerSettingsSchema.parse({
+    lastPickedByWorkspace: { w1: "a1" },
+    lastSeenReplyByAgent: { a1: "2026-01-01T00:00:00Z" },
+    pinnedAgentIds: ["a1"],
+    speechVoice: "en_US-amy-medium",
+  });
+  assert.deepEqual(applySettingsDataAction(values, "clear-picker-recents").lastPickedByWorkspace, {});
+  assert.deepEqual(applySettingsDataAction(values, "clear-last-seen").lastSeenReplyByAgent, {});
+  assert.deepEqual(applySettingsDataAction(values, "clear-pins").pinnedAgentIds, []);
+  assert.deepEqual(applySettingsDataAction(values, "reset-all"), PickerSettingsSchema.parse({}));
 });

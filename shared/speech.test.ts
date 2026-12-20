@@ -47,4 +47,12 @@ test("piper arguments are an array, never a shell string", () => {
     "--output_file",
     "/tmp/out.wav",
   ]);
+  assert.deepEqual(buildPiperArgs("/v.onnx", "/tmp/out.wav", 1.2), [
+    "--model",
+    "/v.onnx",
+    "--output_file",
+    "/tmp/out.wav",
+    "--length-scale",
+    "1.2",
+  ]);
 });

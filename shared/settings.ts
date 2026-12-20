@@ -18,6 +18,18 @@ export const PickerSettingsSchema = z.object({
   followingTierByWorkspace: z.record(z.string(), z.enum(["here", "everywhere"])).default({}),
   /** Pre-fill "/to " when a card opens and the composer is empty. */
   prefillOnCardOpen: z.boolean().default(false),
+  /** Tier used for workspaces without their own Here/Everywhere choice. */
+  defaultFollowingTier: z.enum(["here", "everywhere"]).default("here"),
+  /** Show closed agents in the pickers instead of hiding them. */
+  includeClosedInPickers: z.boolean().default(false),
+  /** Suggested agents in the To pill (1-5). */
+  suggestedAgentCount: z.number().int().min(1).max(5).default(3),
+  /** Include background/helper agents when listing agents. */
+  includeBackgroundAgents: z.boolean().default(true),
+  /** Piper phoneme length: >1 is slower, <1 is faster. */
+  speechLengthScale: z.number().min(0.5).max(2).default(1),
+  /** Chips shown above the instant-reply input. */
+  quickReplyPresets: z.array(z.string()).default(["Continue", "Status?"]),
 });
 export type PickerSettingsValues = z.infer<typeof PickerSettingsSchema>;
 
@@ -104,7 +116,7 @@ export function withOpenAgentIds(
 export type FollowingTier = "here" | "everywhere";
 
 export function followingTierFor(values: PickerSettingsValues, workspaceId: string): FollowingTier {
-  return values.followingTierByWorkspace[workspaceId] ?? "here";
+  return values.followingTierByWorkspace[workspaceId] ?? values.defaultFollowingTier;
 }
 
 export function withFollowingTier(
@@ -128,4 +140,43 @@ export function withPinnedIds(
   const current = new Set(values.pinnedAgentIds);
   for (const id of agentIds) current.add(id);
   return { ...values, pinnedAgentIds: [...current] };
+}
+
+export function parseQuickReplies(text: string): string[] {
+  const seen = new Set<string>();
+  const replies: string[] = [];
+  for (const part of text.split(/[,\n]/)) {
+    const value = part.trim();
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    replies.push(value);
+    if (replies.length >= 6) break;
+  }
+  return replies;
+}
+
+export function quickRepliesFor(values: PickerSettingsValues): string[] {
+  return values.quickReplyPresets;
+}
+
+export type SettingsDataAction =
+  | "clear-picker-recents"
+  | "clear-last-seen"
+  | "clear-pins"
+  | "reset-all";
+
+export function applySettingsDataAction(
+  values: PickerSettingsValues,
+  action: SettingsDataAction,
+): PickerSettingsValues {
+  switch (action) {
+    case "clear-picker-recents":
+      return { ...values, lastPickedByWorkspace: {} };
+    case "clear-last-seen":
+      return { ...values, lastSeenReplyByAgent: {} };
+    case "clear-pins":
+      return { ...values, pinnedAgentIds: [] };
+    case "reset-all":
+      return PickerSettingsSchema.parse({});
+  }
 }

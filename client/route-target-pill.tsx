@@ -72,6 +72,12 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
   const sendToAgent = useRpc(agentReplyRpc);
   const settings = useSettings(pickerSettings);
   const writeSettings = useRpc(settingsRpc(PICKER_SETTINGS_ID).write);
+  const includeBackground =
+    settings.status === "ready" ? settings.values.includeBackgroundAgents : true;
+  const includeClosed =
+    settings.status === "ready" ? settings.values.includeClosedInPickers : false;
+  const suggestedCount =
+    settings.status === "ready" ? settings.values.suggestedAgentCount : 3;
   const [agents, setAgents] = useState<AliasAgent[]>([]);
   const [workspaceNames, setWorkspaceNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -87,7 +93,9 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
     void (async () => {
       try {
         const [agentList, workspaceList] = await Promise.all([
-          paseo.agents.list({ filter: { includeArchived: false, includeBackground: true } }),
+          paseo.agents.list({
+            filter: { includeArchived: false, includeBackground },
+          }),
           paseo.workspaces.list(),
         ]);
         if (cancelled) return;
@@ -106,7 +114,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
     return () => {
       cancelled = true;
     };
-  }, [paseo]);
+  }, [paseo, includeBackground]);
 
   useEffect(() => {
     if (remembered.current || loading || settings.status !== "ready") return;
@@ -118,8 +126,8 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
   }, [loading, settings, agents, selectedIds.length, workspaceId, agentId]);
 
   const suggested = useMemo(
-    () => suggestedAgents(agents, workspaceId, agentId),
-    [agents, workspaceId, agentId],
+    () => suggestedAgents(agents, workspaceId, agentId, suggestedCount, includeClosed),
+    [agents, workspaceId, agentId, suggestedCount, includeClosed],
   );
   const idleHere = useMemo(
     () => idleAgentsInWorkspace(agents, workspaceId, agentId),

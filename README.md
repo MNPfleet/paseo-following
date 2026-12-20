@@ -154,6 +154,17 @@ Interactive agent chats get one compact, read-only footer item:
 
 Out of scope: reply mirroring into native tabs, LLM calls.
 
+## Settings
+
+The plugin settings screen groups real options: Following (default Here/Everywhere
+tier, include closed agents), Targets (suggested-agent count 1-5, include
+background agents), Composer (pre-fill `/to ` on card open, off by default),
+Speech (piper voice from the installed list, speech speed), Reply (editable
+quick-reply presets), and Data actions with confirmation (clear picker recents,
+last-seen markers, pinned agents, or reset everything). Values live in the
+host-scoped plugin settings document, validated by zod with defaults for missing
+fields.
+
 ## Layout
 
 ```
@@ -184,7 +195,7 @@ client/followed-agent-card.tsx  read-only agent card with summary and read-aloud
 client/followed-agent-chip.tsx  compact avatar chip with unread lighting
 client/status-avatar.tsx  status dot/avatar shared by card and chip
 client/use-timeline-tail.ts  tail refetch plus timeline subscription lifecycle
-client/speech-settings.tsx  read-aloud voice settings screen
+client/settings-screen.tsx  grouped plugin settings and data actions
 client/footer-model.ts  pure followed-set, status, tail, and refetch decisions
 client/reply-summary.ts  pure deterministic reply headline/bullet summarizer
 client/read-aloud.ts    pure read-aloud button state machine

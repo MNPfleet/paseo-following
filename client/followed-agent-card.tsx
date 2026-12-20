@@ -10,7 +10,6 @@ import type { AliasAgent } from "../shared/resolve";
 import { middleMaxHeight } from "./card-layout";
 import {
   pressReply,
-  QUICK_REPLIES,
   replyButtonLabel,
   replyFailed,
   replyRowVisible,
@@ -95,6 +94,7 @@ export function FollowedAgentCard({
   onCollapse,
   onReplySeen,
   playAudio,
+  quickReplies,
 }: {
   agent: AliasAgent;
   fromAgentId: string;
@@ -106,6 +106,7 @@ export function FollowedAgentCard({
   onCollapse?: () => void;
   onReplySeen?: (timestamp: string) => void;
   playAudio: PlayAudio;
+  quickReplies: readonly string[];
 }) {
   const renderSpeech = useRpc(renderSpeechRpc);
   const sendReplyRpc = useRpc(agentReplyRpc);
@@ -381,7 +382,7 @@ export function FollowedAgentCard({
                 }}
               />
               <View style={{ flexDirection: "row", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                {QUICK_REPLIES.map((quick) => (
+                {quickReplies.map((quick) => (
                   <Pressable key={quick} onPress={() => setReplyText(quick)}>
                     <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>{quick}</Text>
                   </Pressable>
