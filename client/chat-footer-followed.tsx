@@ -203,43 +203,45 @@ export function FollowedAgentsFooter({
     [settings, writeSettings],
   );
 
+  const deliverToSelected = useCallback(
+    async (ids: string[], message: string): Promise<BroadcastResultRow[]> => {
+      if (ids.length === 0) return [];
+      if (settings.status === "ready") {
+        await writeSettings({
+          revision: settings.revision,
+          values: withPinnedIds(settings.values, ids),
+        }).catch(() => {});
+      }
+      if (!message.trim()) return [];
+      const outcomes: Record<string, { ok: boolean; error: string | null }> = {};
+      for (const id of ids) {
+        try {
+          outcomes[id] = await sendToAgent({
+            fromAgentId: agentId,
+            recipientId: id,
+            message: message.trim(),
+          });
+        } catch (sendError) {
+          outcomes[id] = {
+            ok: false,
+            error: sendError instanceof Error ? sendError.message : "Send failed.",
+          };
+        }
+      }
+      return broadcastResults(ids, outcomes);
+    },
+    [settings, writeSettings, sendToAgent, agentId],
+  );
+
   const applyQuick = useCallback(async () => {
-    const ids = quickSelectedIds;
-    if (ids.length === 0) return;
-    if (settings.status === "ready") {
-      await writeSettings({
-        revision: settings.revision,
-        values: withPinnedIds(settings.values, ids),
-      }).catch(() => {});
-    }
+    if (quickSelectedIds.length === 0) return;
+    const rows = await deliverToSelected(quickSelectedIds, quickMessage);
     if (!quickMessage.trim()) {
       setSheetMode(null);
       return;
     }
-    const outcomes: Record<string, { ok: boolean; error: string | null }> = {};
-    for (const id of ids) {
-      try {
-        outcomes[id] = await sendToAgent({
-          fromAgentId: agentId,
-          recipientId: id,
-          message: quickMessage.trim(),
-        });
-      } catch (sendError) {
-        outcomes[id] = {
-          ok: false,
-          error: sendError instanceof Error ? sendError.message : "Send failed.",
-        };
-      }
-    }
-    setQuickResults(broadcastResults(ids, outcomes));
-  }, [
-    quickSelectedIds,
-    quickMessage,
-    settings,
-    writeSettings,
-    sendToAgent,
-    agentId,
-  ]);
+    setQuickResults(rows);
+  }, [quickSelectedIds, quickMessage, deliverToSelected]);
 
   const setTier = useCallback(
     (next: FollowingTier) => {
@@ -659,35 +661,13 @@ export function FollowedAgentsFooter({
               disabled={selectedAgentIds.length === 0}
               onPress={() => {
                 void (async () => {
-                  const ids = selectedAgentIds;
-                  if (ids.length === 0) return;
-                  if (settings.status === "ready") {
-                    await writeSettings({
-                      revision: settings.revision,
-                      values: withPinnedIds(settings.values, ids),
-                    }).catch(() => {});
-                  }
+                  if (selectedAgentIds.length === 0) return;
+                  const rows = await deliverToSelected(selectedAgentIds, pickerMessage);
                   if (!pickerMessage.trim()) {
                     setSheetMode(null);
                     return;
                   }
-                  const results: Record<string, { ok: boolean; error: string | null }> = {};
-                  for (const id of ids) {
-                    try {
-                      results[id] = await sendToAgent({
-                        fromAgentId: agentId,
-                        recipientId: id,
-                        message: pickerMessage.trim(),
-                      });
-                    } catch (sendError) {
-                      results[id] = {
-                        ok: false,
-                        error:
-                          sendError instanceof Error ? sendError.message : "Send failed.",
-                      };
-                    }
-                  }
-                  setBroadcastRows(broadcastResults(ids, results));
+                  setBroadcastRows(rows);
                 })();
               }}
               style={{
