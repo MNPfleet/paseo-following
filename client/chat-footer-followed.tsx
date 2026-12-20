@@ -20,6 +20,7 @@ import {
 import {
   closeExpandedCard,
   filterFollowedByTier,
+  mapAgentStatus,
   longPressChip,
   pressChip,
   resolveFollowedAgents,
@@ -38,11 +39,11 @@ import {
   type BroadcastResultRow,
   type QuickSelect,
 } from "./multi-picker-model";
-import { StatusAvatar } from "./status-avatar";
+import { StatusAvatar, StatusDot } from "./status-avatar";
 import { setFollowingChipCount } from "./following-presence";
 import { subscribeMultiPickerRequest, takeMultiPickerRequest } from "./multi-picker-request";
 import { setSelectedTarget } from "./target-selection";
-import { prefillDecision } from "./to-pill-model";
+import { prefillDecision, suggestedSubtitle, toPopoverModel } from "./to-pill-model";
 import { textStyles } from "./text-styles";
 
 export function FollowedAgentsFooter({
@@ -63,7 +64,10 @@ export function FollowedAgentsFooter({
   const includeClosed =
     settings.status === "ready" ? settings.values.includeClosedInPickers : false;
   const [agents, setAgents] = useState<AliasAgent[]>([]);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [sheetMode, setSheetMode] = useState<"quick" | "full" | null>(null);
+  const [quickSelectedIds, setQuickSelectedIds] = useState<string[]>([]);
+  const [quickMessage, setQuickMessage] = useState("");
+  const [quickResults, setQuickResults] = useState<BroadcastResultRow[]>([]);
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
   const [pickerMessage, setPickerMessage] = useState("");
   const [broadcastRows, setBroadcastRows] = useState<BroadcastResultRow[]>([]);
@@ -109,6 +113,23 @@ export function FollowedAgentsFooter({
     [agents, workspaceKey, agentId, includeClosed],
   );
   const pickerAgents = useMemo(() => flattenSections(pickerSections), [pickerSections]);
+  const suggestedCount =
+    settings.status === "ready" ? settings.values.suggestedAgentCount : 3;
+  const quickModel = useMemo(
+    () =>
+      toPopoverModel({
+        agents,
+        currentWorkspaceId: workspaceKey,
+        currentAgentId: agentId,
+        selectedIds: quickSelectedIds,
+        cap: suggestedCount,
+        includeClosed,
+      }),
+    [agents, workspaceKey, agentId, quickSelectedIds, suggestedCount, includeClosed],
+  );
+  const quickWorkspaceName =
+    agents.find((agent) => agent.workspaceId === workspaceKey)?.workspaceName ??
+    "Unnamed workspace";
   const expandedAgents = expandedAgentIds
     .map((id) => tierAgents.find((agent) => agent.id === id))
     .filter((agent): agent is AliasAgent => Boolean(agent));
@@ -127,7 +148,7 @@ export function FollowedAgentsFooter({
   useEffect(
     () =>
       subscribeMultiPickerRequest(() => {
-        if (takeMultiPickerRequest() === agentId) setPickerOpen(true);
+        if (takeMultiPickerRequest() === agentId) setSheetMode("full");
       }),
     [agentId],
   );
@@ -174,6 +195,44 @@ export function FollowedAgentsFooter({
     },
     [settings, writeSettings],
   );
+
+  const applyQuick = useCallback(async () => {
+    const ids = quickSelectedIds;
+    if (ids.length === 0) return;
+    if (settings.status === "ready") {
+      await writeSettings({
+        revision: settings.revision,
+        values: withPinnedIds(settings.values, ids),
+      }).catch(() => {});
+    }
+    if (!quickMessage.trim()) {
+      setSheetMode(null);
+      return;
+    }
+    const outcomes: Record<string, { ok: boolean; error: string | null }> = {};
+    for (const id of ids) {
+      try {
+        outcomes[id] = await sendToAgent({
+          fromAgentId: agentId,
+          recipientId: id,
+          message: quickMessage.trim(),
+        });
+      } catch (sendError) {
+        outcomes[id] = {
+          ok: false,
+          error: sendError instanceof Error ? sendError.message : "Send failed.",
+        };
+      }
+    }
+    setQuickResults(broadcastResults(ids, outcomes));
+  }, [
+    quickSelectedIds,
+    quickMessage,
+    settings,
+    writeSettings,
+    sendToAgent,
+    agentId,
+  ]);
 
   const setTier = useCallback(
     (next: "here" | "everywhere") => {
@@ -295,7 +354,7 @@ export function FollowedAgentsFooter({
               />
             ))}
             <Pressable
-              onPress={() => setPickerOpen((current) => !current)}
+              onPress={() => setSheetMode((current) => (current === "quick" ? null : "quick"))}
               style={{ width: 68, alignItems: "center", gap: 2 }}
             >
               <StatusAvatar
@@ -303,7 +362,7 @@ export function FollowedAgentsFooter({
                 theme={theme}
                 label="+"
                 size={44}
-                filled={pickerOpen}
+                filled={sheetMode === "quick"}
               />
               <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>Add</Text>
             </Pressable>
@@ -333,11 +392,130 @@ export function FollowedAgentsFooter({
           ))}
 
       <Modal
-        open={pickerOpen}
-        onOpenChange={setPickerOpen}
-        title="Add agents"
+        open={sheetMode !== null}
+        onOpenChange={(open) => setSheetMode(open ? (sheetMode ?? "quick") : null)}
+        title={sheetMode === "full" ? "All agents" : "Quick pick"}
       >
         <Modal.Content>
+          {sheetMode === "quick" ? (
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <Text style={[textStyles(theme).subtitle, { flex: 1 }]}>Choose agents</Text>
+                <Pressable accessibilityLabel="Close quick picker" hitSlop={8} onPress={() => setSheetMode(null)}>
+                  <Text style={textStyles(theme).muted}>×</Text>
+                </Pressable>
+              </View>
+
+              <Text style={textStyles(theme).sectionTitle}>SUGGESTED</Text>
+              {quickModel.suggested.map((entry) => {
+                const active = quickSelectedIds.includes(entry.id);
+                const status = mapAgentStatus(entry);
+                return (
+                  <Pressable
+                    key={entry.id}
+                    onPress={() =>
+                      setQuickSelectedIds((current) => toggleSelection(current, entry.id))
+                    }
+                    style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 5 }}
+                  >
+                    <StatusDot tone={status.tone} theme={theme} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={textStyles(theme).body} numberOfLines={1}>
+                        {entry.title?.trim() || entry.id}
+                      </Text>
+                      <Text style={textStyles(theme).mutedSmall} numberOfLines={1}>
+                        {suggestedSubtitle(entry, new Date())}
+                      </Text>
+                    </View>
+                    {active ? <Icon name="Check" size={12} color={theme.colors.accent} /> : null}
+                  </Pressable>
+                );
+              })}
+
+              <Pressable
+                onPress={() => setQuickSelectedIds(quickModel.idleHere.map((entry) => entry.id))}
+                style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 5 }}
+              >
+                <Icon name="Users" size={12} color={theme.colors.foregroundMuted} />
+                <Text style={[textStyles(theme).body, { flex: 1 }]}>All idle here</Text>
+                <Text style={textStyles(theme).mutedSmall}>
+                  {quickModel.idleHere.length} agents in {quickWorkspaceName}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setSheetMode("full")}
+                style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 5 }}
+              >
+                <Icon name="List" size={12} color={theme.colors.foregroundMuted} />
+                <Text style={[textStyles(theme).body, { flex: 1 }]}>All agents</Text>
+                <Text style={textStyles(theme).mutedSmall}>{quickModel.allAgentsCount} ›</Text>
+              </Pressable>
+
+              <TextInput
+                value={quickMessage}
+                onChangeText={setQuickMessage}
+                onKeyPress={(event) => {
+                  if (event.nativeEvent.key === "Escape") setSheetMode(null);
+                }}
+                placeholder="Message"
+                placeholderTextColor={theme.colors.foregroundMuted}
+                multiline
+                style={{
+                  color: theme.colors.foreground,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                  borderRadius: 8,
+                  paddingHorizontal: 8,
+                  paddingVertical: 6,
+                  maxHeight: 72,
+                }}
+              />
+              <Pressable
+                disabled={quickSelectedIds.length === 0}
+                onPress={() => void applyQuick()}
+                style={{
+                  alignItems: "center",
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  backgroundColor:
+                    quickSelectedIds.length === 0
+                      ? theme.colors.surface2
+                      : theme.colors.accent,
+                }}
+              >
+                <Text
+                  style={{
+                    color:
+                      quickSelectedIds.length === 0
+                        ? theme.colors.foregroundMuted
+                        : theme.colors.accentForeground,
+                    fontWeight: "600",
+                  }}
+                >
+                  {pickerButtonLabel(quickSelectedIds.length, quickMessage.trim().length > 0)}
+                </Text>
+              </Pressable>
+              {quickResults.length > 0 ? (
+                <View style={{ gap: 2 }}>
+                  {quickResults.map((row) => (
+                    <Text
+                      key={row.agentId}
+                      style={[
+                        textStyles(theme).mutedSmall,
+                        row.label === "Failed" ? { color: theme.colors.statusDanger } : null,
+                      ]}
+                    >
+                      {agents.find((entry) => entry.id === row.agentId)?.title?.trim() ?? row.agentId}:{" "}
+                      {row.label}
+                      {row.error ? ` · ${row.error}` : ""}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : (
+          <>
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
               {(
@@ -476,7 +654,7 @@ export function FollowedAgentsFooter({
                     }).catch(() => {});
                   }
                   if (!pickerMessage.trim()) {
-                    setPickerOpen(false);
+                    setSheetMode(null);
                     return;
                   }
                   const results: Record<string, { ok: boolean; error: string | null }> = {};
@@ -543,6 +721,8 @@ export function FollowedAgentsFooter({
               </View>
             ) : null}
           </View>
+          </>
+          )}
         </Modal.Content>
       </Modal>
     </View>

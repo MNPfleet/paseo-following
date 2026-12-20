@@ -69,17 +69,6 @@ export function idleAgentsInWorkspace(
   );
 }
 
-/** The swap control moves to the next suggestion, wrapping around. */
-export function cycleSelection(
-  selectedIds: readonly string[],
-  suggestedIds: readonly string[],
-): string[] {
-  if (suggestedIds.length === 0) return [...selectedIds];
-  const current = selectedIds[0];
-  const index = suggestedIds.indexOf(current);
-  return [suggestedIds[(index + 1) % suggestedIds.length]];
-}
-
 export function prefillDecision(prefillOnCardOpen: boolean, composerPrompt: string): boolean {
   return prefillOnCardOpen && composerPrompt.trim().length === 0;
 }
@@ -96,7 +85,6 @@ export interface ToPopoverModel {
   idleHere: AliasAgent[];
   allAgentsCount: number;
   selectionLabel: string;
-  swapNextIds: string[];
 }
 
 /** Everything the quick To popover renders, in one testable model. */
@@ -132,9 +120,5 @@ export function toPopoverModel(input: {
         (input.includeClosed || agent.status !== "closed"),
     ).length,
     selectionLabel: pillLabel(names),
-    swapNextIds: cycleSelection(
-      input.selectedIds,
-      suggested.map((agent) => agent.id),
-    ),
   };
 }

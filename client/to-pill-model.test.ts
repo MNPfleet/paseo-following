@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { agent } from "../test/agents";
 import {
-  cycleSelection,
+  broadcastResults,
+  pickerButtonLabel,
+  quickSelection,
+  toggleSelection,
+} from "./multi-picker-model";
+import {
   idleAgentsInWorkspace,
   pillLabel,
   prefillDecision,
@@ -44,13 +49,6 @@ test("all idle here only counts open idle agents in this workspace", () => {
     agent({ id: "me", workspaceId: "w1", status: "idle" }),
   ];
   assert.deepEqual(idleAgentsInWorkspace(agents, "w1", "me").map((entry) => entry.id), ["a1"]);
-});
-
-test("swap cycles through suggestions and wraps", () => {
-  assert.deepEqual(cycleSelection(["a2"], ["a1", "a2", "a3"]), ["a3"]);
-  assert.deepEqual(cycleSelection(["a3"], ["a1", "a2", "a3"]), ["a1"]);
-  assert.deepEqual(cycleSelection(["a1"], ["a1", "a2"]), ["a2"]);
-  assert.deepEqual(cycleSelection(["a1"], []), ["a1"]);
 });
 
 test("the pill label reflects zero, one, or many targets", () => {
@@ -99,7 +97,6 @@ test("the quick popover section model has suggestions, counts, labels, and swap"
   assert.deepEqual(model.idleHere.map((entry) => entry.id), ["here-idle"]);
   assert.equal(model.allAgentsCount, 3);
   assert.equal(model.selectionLabel, "To: Here Idle");
-  assert.deepEqual(model.swapNextIds, ["here-busy"]);
 
   const many = toPopoverModel({
     agents,
@@ -110,4 +107,29 @@ test("the quick popover section model has suggestions, counts, labels, and swap"
   });
   assert.equal(many.selectionLabel, "To: 2 agents");
   assert.equal(many.allAgentsCount, 4);
+});
+
+test("quick picker model composes suggestions, selection, idle-here, counts, label, and results", () => {
+  const agents = [
+    agent({ id: "a1", title: "Alpha", workspaceId: "w1", workspaceName: "Alpha", status: "idle", lastUserMessageAt: "2026-01-02T00:00:00Z" }),
+    agent({ id: "a2", title: "Beta", workspaceId: "w1", workspaceName: "Alpha", status: "running" }),
+    agent({ id: "a3", title: "Other", workspaceId: "w2", workspaceName: "Beta", status: "idle" }),
+  ];
+  const model = toPopoverModel({
+    agents,
+    currentWorkspaceId: "w1",
+    selectedIds: [],
+  });
+  assert.deepEqual(model.suggested.map((entry) => entry.id), ["a1", "a2", "a3"]);
+  assert.equal(model.idleHere.length, 1);
+  assert.equal(model.allAgentsCount, 3);
+
+  const selected = toggleSelection([], "a1");
+  assert.deepEqual(selected, ["a1"]);
+  assert.equal(pickerButtonLabel(selected.length, false), "Add 1 agent");
+  assert.equal(pickerButtonLabel(selected.length, true), "Send to 1 agent");
+  assert.deepEqual(broadcastResults(["a1"], { a1: { ok: true, error: null } }), [
+    { agentId: "a1", label: "Queued", error: null },
+  ]);
+  assert.deepEqual(quickSelection([{ workspaceId: "w1", workspaceName: "Alpha", isCurrent: true, agents: [{ id: "a1", name: "Alpha", status: "idle", workspaceId: "w1", workspaceName: "Alpha", unreachable: false }] }], "idle-here"), ["a1"]);
 });

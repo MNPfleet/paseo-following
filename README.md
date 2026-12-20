@@ -63,22 +63,14 @@ An explicit one-shot slash command that hands a message to another agent:
 Out of scope for this milestone: `@agent` interception, reply mirroring,
 cross-host delivery, LLM calls.
 
-## To pill quick entry
+## To pill
 
 The `To:` pill shows when there is no target and the Following row has no other
-agent chips; once a target is selected it reads `To: <name>` or `To: N agents`
-and opens the same popover to change or clear it. The popover is a faster entry
-point, not a replacement for the full picker:
-
-- **Suggested** lists up to three agents, current workspace first, then idle,
-  then most recently active, each with a status dot, name, and a
-  `<role or kind> · <workspace> · idle 4m` subtitle. Rows are multi-select with
-a checkmark.
-- **All idle here** selects every idle agent in this workspace;
-  **All agents (N) ›** opens the full multi-select sheet.
-- The bottom row shows the current selection, a `⇄` swap that cycles to the
-  next suggestion, a message field, and Send. Send queues the message to each
-  selected agent separately, so their contexts stay isolated.
+agent chips; once a target is selected it reads `To: <name>` or `To: N agents`.
+Tapping it opens a plain searchable target list grouped by workspace (status,
+workspace name, and relative time per row) with a clear action when a target is
+set. Choosing a row sets the target and closes the list. It does not send
+messages or broadcast.
 
 Opening a card selects that agent as the target. With the
 `prefillOnCardOpen` setting (default off, configurable), an empty composer is pre-filled with
@@ -138,15 +130,15 @@ Interactive agent chats get one compact, read-only footer item:
 - **Bounded cards:** card height is capped, the message tail scrolls inside it,
   long text wraps, and the last known content or a skeleton stays in place while
   a tail loads so the composer is not pushed off screen with two cards open.
-- **Add agent** (the `+` chip) opens a multi-select sheet, not a squeezed footer
-  list: quick chips (All idle here / All idle / Clear), agents grouped by
-  workspace with the current one first and marked Here, and checkbox rows showing
-  Idle / Busy · queues / Unreachable (unreachable rows are disabled). Selected
-  agents are pinned/followed. A "Message to send" field changes the primary
-  button to "Send to N agents" and sends the same text to each selected agent
-  through the queued per-agent path, showing queued/failed per agent; without a
-  message it reads "Add N agents". The sheet closes from its control or the `+`
-  chip again.
+- **Add agent** (the `+` chip) opens the quick picker: up to the configured
+  number of suggested agents (current workspace, idle, then recent), an
+  **All idle here** row with the workspace count, and **All agents (N) ›** to
+  open the full multi-select sheet. Rows are multi-select with checkmarks. A
+  Message field turns the primary action into **Send to N agents**; with no
+  message it reads **Add N agents** and only follows/pins. Sends go to each
+  selected agent separately through the queued path, with per-agent
+  queued/failed results. The picker closes from its `×`, a tap outside, Escape,
+  or the `+` chip again.
 - **Strictly read-only:** the cards never send to or append into any agent's
   timeline. Pin/unpin only changes plugin settings.
 - **Read aloud:** a card's speaker control renders its summary with local piper

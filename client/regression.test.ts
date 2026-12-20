@@ -183,5 +183,4 @@ test("To pill popover sections", () => {
   assert.equal(model.idleHere.length, 1);
   assert.equal(model.allAgentsCount, 3);
   assert.equal(model.selectionLabel, "To: Alpha");
-  assert.deepEqual(model.swapNextIds, ["a2"]);
 });

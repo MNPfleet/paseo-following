@@ -3,11 +3,10 @@ import type {
   PluginComposerPillPopoverProps,
 } from "@getpaseo/plugin/client";
 import { usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
-import { ComposerPill, Icon, TextInput } from "@getpaseo/plugin/client/ui";
+import { ComposerPill, Icon, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import { settingsRpc } from "@getpaseo/plugin";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
-import { agentReplyRpc } from "../shared/contracts";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import {
   PICKER_SETTINGS_ID,
@@ -15,30 +14,24 @@ import {
   pickerSettings,
   withLastPicked,
 } from "../shared/settings";
-import { mapAgentStatus } from "./footer-model";
+import {
+  buildPickerGroups,
+  groupPickerSections,
+  formatRelativeTime,
+} from "./picker-model";
 import { getFollowingChipCount, subscribeFollowingChipCount } from "./following-presence";
-import { broadcastResults, type BroadcastResultRow } from "./multi-picker-model";
-import { requestMultiPicker } from "./multi-picker-request";
+import { mapAgentStatus } from "./footer-model";
 import { StatusDot } from "./status-avatar";
 import {
   clearSelectedTarget,
-  getSelectedTarget,
   getSelectedTargets,
-  setSelectedTargets,
+  setSelectedTarget,
   subscribeSelectedTarget,
-  toggleSelectedTarget,
   type SelectedTarget,
 } from "./target-selection";
-import {
-  cycleSelection,
-  idleAgentsInWorkspace,
-  pillLabel,
-  shouldShowToPill,
-  suggestedAgents,
-  suggestedSubtitle,
-} from "./to-pill-model";
-
 import { textStyles } from "./text-styles";
+import { pillLabel, shouldShowToPill } from "./to-pill-model";
+
 function toSelected(agent: AliasAgent): SelectedTarget {
   return {
     id: agent.id,
@@ -70,24 +63,18 @@ function useFollowingChipCount(agentId: string) {
 
 function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPillPopoverProps) {
   const paseo = usePaseo();
-  const sendToAgent = useRpc(agentReplyRpc);
   const settings = useSettings(pickerSettings);
   const writeSettings = useRpc(settingsRpc(PICKER_SETTINGS_ID).write);
+  const [agents, setAgents] = useState<AliasAgent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const selected = useSelectedTargets(agentId);
+  const type = textStyles(theme);
   const includeBackground =
     settings.status === "ready" ? settings.values.includeBackgroundAgents : true;
   const includeClosed =
     settings.status === "ready" ? settings.values.includeClosedInPickers : false;
-  const suggestedCount =
-    settings.status === "ready" ? settings.values.suggestedAgentCount : 3;
-  const [agents, setAgents] = useState<AliasAgent[]>([]);
-  const [workspaceNames, setWorkspaceNames] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
-  const [results, setResults] = useState<BroadcastResultRow[]>([]);
-  const selected = useSelectedTargets(agentId);
-  const selectedIds = selected.map((target) => target.id);
-  const remembered = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,10 +87,8 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
           paseo.workspaces.list(),
         ]);
         if (cancelled) return;
-        const names: Record<string, string> = {};
-        for (const workspace of workspaceList.entries) names[workspace.id] = workspace.name;
-        setWorkspaceNames(names);
-        setAgents(toAliasAgents(agentList.entries, new Map(Object.entries(names))));
+        const names = new Map(workspaceList.entries.map((entry) => [entry.id, entry.name]));
+        setAgents(toAliasAgents(agentList.entries, names));
       } catch (loadError) {
         if (!cancelled) {
           setError(loadError instanceof Error ? loadError.message : "Could not load agents.");
@@ -117,253 +102,133 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
     };
   }, [paseo, includeBackground]);
 
-  useEffect(() => {
-    if (remembered.current || loading || settings.status !== "ready") return;
-    remembered.current = true;
-    if (selectedIds.length > 0) return;
-    const last = lastPickedFor(settings.values, workspaceId);
-    const agent = agents.find((candidate) => candidate.id === last);
-    if (agent) setSelectedTargets(agentId, [toSelected(agent)]);
-  }, [loading, settings, agents, selectedIds.length, workspaceId, agentId]);
-
-  const suggested = useMemo(
-    () => suggestedAgents(agents, workspaceId, agentId, suggestedCount, includeClosed),
-    [agents, workspaceId, agentId, suggestedCount, includeClosed],
-  );
-  const idleHere = useMemo(
-    () => idleAgentsInWorkspace(agents, workspaceId, agentId),
-    [agents, workspaceId, agentId],
-  );
-  const suggestedIds = suggested.map((agent) => agent.id);
-  const workspaceName = workspaceNames[workspaceId] ?? "Unnamed workspace";
+  const sections = useMemo(() => {
+    const groups = buildPickerGroups(
+      agents,
+      {
+        currentWorkspaceId: workspaceId,
+        includeAllWorkspaces: true,
+        currentAgentId: agentId,
+        includeClosed,
+      },
+      query,
+    );
+    return groupPickerSections(groups, workspaceId);
+  }, [agents, workspaceId, agentId, includeClosed, query]);
 
   const choose = useCallback(
-    (agent: AliasAgent) => {
-      toggleSelectedTarget(agentId, toSelected(agent));
-      if (settings.status === "ready" && getSelectedTarget(agentId)?.id !== agent.id) {
+    (target: SelectedTarget) => {
+      setSelectedTarget(agentId, target);
+      if (settings.status === "ready") {
         void writeSettings({
           revision: settings.revision,
-          values: withLastPicked(settings.values, workspaceId, agent.id),
+          values: withLastPicked(settings.values, workspaceId, target.id),
         }).catch(() => {});
       }
+      close();
     },
-    [agentId, settings, writeSettings, workspaceId],
+    [agentId, settings, writeSettings, workspaceId, close],
   );
 
-  const send = useCallback(async () => {
-    const text = message.trim();
-    if (!text || selectedIds.length === 0) return;
-    const outcomes: Record<string, { ok: boolean; error: string | null }> = {};
-    for (const id of selectedIds) {
-      try {
-        outcomes[id] = await sendToAgent({
-          fromAgentId: agentId,
-          recipientId: id,
-          message: text,
-        });
-      } catch (sendError) {
-        outcomes[id] = {
-          ok: false,
-          error: sendError instanceof Error ? sendError.message : "Send failed.",
-        };
-      }
-    }
-    setResults(broadcastResults(selectedIds, outcomes));
-    setMessage("");
-  }, [message, selectedIds, sendToAgent, agentId]);
-
-  const muted = { color: theme.colors.foregroundMuted };
-
-  const suggestedRow = (agent: AliasAgent) => {
-    const active = selectedIds.includes(agent.id);
-    const status = mapAgentStatus(agent);
-    return (
-      <Pressable
-        key={agent.id}
-        onPress={() => choose(agent)}
-        style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 5 }}
-      >
-        <StatusDot tone={status.tone} theme={theme} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body }} numberOfLines={1}>
-            {agent.title?.trim() || agent.id}
-          </Text>
-          <Text style={[muted, { fontSize: textStyles(theme).sizes.small }]} numberOfLines={1}>
-            {suggestedSubtitle(agent, new Date())}
-          </Text>
-        </View>
-        {active ? <Icon name="Check" size={12} color={theme.colors.accent} /> : null}
-      </Pressable>
-    );
-  };
+  const remembered = settings.status === "ready" ? lastPickedFor(settings.values, workspaceId) : null;
 
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <Text style={{ color: theme.colors.foreground, fontWeight: "600", flex: 1 }}>
-          Choose agents
-        </Text>
+        <Text style={[type.subtitle, { flex: 1 }]}>Choose target</Text>
         <Pressable accessibilityLabel="Close target picker" hitSlop={8} onPress={close}>
-          <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.title }}>×</Text>
+          <Text style={type.muted}>×</Text>
         </Pressable>
       </View>
 
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search agents"
+        placeholderTextColor={theme.colors.foregroundMuted}
+        autoFocus
+        style={{
+          color: theme.colors.foreground,
+          borderWidth: 1,
+          borderColor: theme.colors.border,
+          borderRadius: 8,
+          paddingHorizontal: 10,
+          paddingVertical: 8,
+        }}
+      />
+
+      {selected.length > 0 ? (
+        <Pressable onPress={() => clearSelectedTarget(agentId)}>
+          <Text style={type.accent}>Clear {pillLabel(selected)}</Text>
+        </Pressable>
+      ) : null}
+
       {loading ? (
-        <Text style={muted}>Loading agents…</Text>
+        <Text style={type.muted}>Loading agents…</Text>
       ) : error ? (
-        <Text style={{ color: theme.colors.statusDanger }}>{error}</Text>
+        <Text style={type.danger}>{error}</Text>
+      ) : sections.length === 0 ? (
+        <Text style={type.muted}>No agents match.</Text>
       ) : (
-        <>
-          <Text style={[muted, { fontSize: textStyles(theme).sizes.small, fontWeight: "600" }]}>SUGGESTED</Text>
-          {suggested.map(suggestedRow)}
-
-          <Pressable
-            onPress={() => setSelectedTargets(agentId, idleHere.map(toSelected))}
-            style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 5 }}
-          >
-            <Icon name="Users" size={12} color={theme.colors.foregroundMuted} />
-            <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body, flex: 1 }}>
-              All idle here
-            </Text>
-            <Text style={[muted, { fontSize: textStyles(theme).sizes.small }]}>
-              {idleHere.length} agents in {workspaceName}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              requestMultiPicker(agentId);
-              close();
-            }}
-            style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 5 }}
-          >
-            <Icon name="List" size={12} color={theme.colors.foregroundMuted} />
-            <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body, flex: 1 }}>
-              All agents
-            </Text>
-            <Text style={[muted, { fontSize: textStyles(theme).sizes.small }]}>
-              {agents.filter((agent) => agent.id !== agentId).length} ›
-            </Text>
-          </Pressable>
-
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingVertical: 5,
-              borderTopWidth: 1,
-              borderTopColor: theme.colors.border,
-            }}
-          >
-            <View
-              style={{
-                flex: 1,
-                paddingVertical: 5,
-                paddingHorizontal: 8,
-                borderRadius: 999,
-                backgroundColor: theme.colors.surface2,
-              }}
-            >
-              <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.caption }} numberOfLines={1}>
-                {pillLabel(selected)}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityLabel="Cycle to the next suggested agent"
-              onPress={() => {
-                const nextIds = cycleSelection(selectedIds, suggestedIds);
-                setSelectedTargets(
-                  agentId,
-                  nextIds
-                    .map((id) => agents.find((agent) => agent.id === id))
-                    .filter((agent): agent is AliasAgent => Boolean(agent))
-                    .map(toSelected),
-                );
-              }}
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text style={{ color: theme.colors.foregroundMuted }}>⇄</Text>
-            </Pressable>
-            {selected.length > 0 ? (
-              <Pressable onPress={() => clearSelectedTarget(agentId)}>
-                <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>Clear</Text>
-              </Pressable>
-            ) : null}
-          </View>
-
-          <TextInput
-            value={message}
-            onChangeText={setMessage}
-            placeholder="Message"
-            placeholderTextColor={theme.colors.foregroundMuted}
-            multiline
-            style={{
-              color: theme.colors.foreground,
-              borderWidth: 1,
-              borderColor: theme.colors.border,
-              borderRadius: 8,
-              paddingHorizontal: 8,
-              paddingVertical: 6,
-              maxHeight: 72,
-            }}
-          />
-          <Pressable
-            disabled={selected.length === 0 || message.trim().length === 0}
-            onPress={() => void send()}
-            style={{
-              alignItems: "center",
-              paddingVertical: 8,
-              borderRadius: 8,
-              backgroundColor:
-                selected.length === 0 || message.trim().length === 0
-                  ? theme.colors.surface2
-                  : theme.colors.accent,
-            }}
-          >
-            <Text
-              style={{
-                color:
-                  selected.length === 0 || message.trim().length === 0
-                    ? theme.colors.foregroundMuted
-                    : theme.colors.accentForeground,
-                fontWeight: "600",
-                fontSize: textStyles(theme).sizes.body,
-              }}
-            >
-              Send
-            </Text>
-          </Pressable>
-          {results.length > 0 ? (
-            <View style={{ gap: 2 }}>
-              {results.map((row) => (
-                <Text
-                  key={row.agentId}
-                  style={{
-                    color:
-                      row.label === "Failed"
-                        ? theme.colors.statusDanger
-                        : theme.colors.foregroundMuted,
-                    fontSize: textStyles(theme).sizes.small,
-                  }}
-                >
-                  {agents.find((agent) => agent.id === row.agentId)?.title?.trim() ?? row.agentId}:{" "}
-                  {row.label}
-                  {row.error ? ` · ${row.error}` : ""}
+        <ScrollView style={{ maxHeight: 320 }}>
+          {sections.map((section) => (
+            <View key={section.workspaceId ?? "unknown"} style={{ gap: 2, marginBottom: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                <Icon name="Folder" size={12} color={theme.colors.foregroundMuted} />
+                <Text style={type.sectionTitle}>
+                  {section.workspaceName ?? "Unnamed workspace"}
+                  {section.isCurrent ? " · Here" : ""}
                 </Text>
-              ))}
+              </View>
+              {section.groups.map((group) => {
+                const entry = group.primary;
+                const active = selected.some((target) => target.id === entry.id);
+                const status = mapAgentStatus(entry);
+                return (
+                  <Pressable
+                    key={group.key}
+                    onPress={() =>
+                      choose({
+                        id: entry.id,
+                        name: entry.name,
+                        status: entry.status,
+                        workspaceId: entry.workspaceId,
+                        workspaceName: entry.workspaceName,
+                      })
+                    }
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 7,
+                      paddingVertical: 6,
+                      paddingHorizontal: 6,
+                      borderRadius: 8,
+                      backgroundColor: active ? theme.colors.surface2 : "transparent",
+                    }}
+                  >
+                    <StatusDot tone={status.tone} theme={theme} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={type.body} numberOfLines={1}>
+                        {entry.name}
+                        {group.count > 1 ? ` ×${group.count}` : ""}
+                      </Text>
+                      <Text style={type.mutedSmall} numberOfLines={1}>
+                        {entry.status} · {entry.workspaceName ?? "Unnamed workspace"} ·{" "}
+                        {formatRelativeTime(entry.lastUserMessageAt, new Date())}
+                      </Text>
+                    </View>
+                    {active ? <Icon name="Check" size={12} color={theme.colors.accent} /> : null}
+                  </Pressable>
+                );
+              })}
             </View>
-          ) : null}
-        </>
+          ))}
+        </ScrollView>
       )}
+
+      {remembered ? (
+        <Text style={type.mutedSmall}>Last picked: {remembered}</Text>
+      ) : null}
     </View>
   );
 }
