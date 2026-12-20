@@ -21,6 +21,8 @@ export type CardMode = "skim" | "full";
 
 export interface CardViewState {
   mode: CardMode;
+  /** The Skim/Full control stays hidden until the captain first touches the card. */
+  touched: boolean;
   menuOpen: boolean;
 }
 
@@ -33,15 +35,20 @@ export type CardViewEvent =
 
 export const INITIAL_CARD_VIEW: CardViewState = {
   mode: "skim",
+  touched: false,
   menuOpen: false,
 };
 
 export function cardViewReducer(state: CardViewState, event: CardViewEvent): CardViewState {
   switch (event.type) {
     case "set-mode":
-      return { ...state, mode: event.mode };
+      return { ...state, mode: event.mode, touched: true };
     case "toggle-details":
-      return { ...state, mode: state.mode === "skim" ? "full" : "skim" };
+      return {
+        ...state,
+        mode: state.mode === "skim" ? "full" : "skim",
+        touched: true,
+      };
     case "toggle-menu":
       return { ...state, menuOpen: !state.menuOpen };
     case "close-menu":

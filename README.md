@@ -99,9 +99,10 @@ Interactive agent chats get one compact, read-only footer item:
   Needs attention / Error / Unreachable) that toggles the card, a right-aligned
   relative time, the agent name, a muted summary of the latest reply (headline
   plus up to two bullets) in **Skim**, or the complete fetched message tail in
-  **Full** with the summary hidden. The Skim/Full segmented control and a tap
-  anywhere on the middle body both toggle the mode; the tail is fetched once at
-  a generous limit, so switching modes never waits on a new read. The header and
+  **Full** with the summary hidden. A tap anywhere on the middle body toggles the
+  mode, and the Skim/Full segmented control stays hidden until that first press
+  (then it works too); the tail is fetched once at a generous limit, so switching
+  modes never waits on a new read. The header and
   bottom row (wide Reply plus chat and `...`
   buttons) stay fixed; `...` toggles an inline row with Pin/Unpin, Read aloud, and
   Open chat. Only the middle summary or full tail scrolls inside the card's

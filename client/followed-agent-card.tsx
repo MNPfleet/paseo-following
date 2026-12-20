@@ -264,6 +264,7 @@ export function FollowedAgentCard({
 
       {closed ? null : (
         <>
+          {view.touched ? (
           <View
             style={{
               flexDirection: "row",
@@ -301,6 +302,7 @@ export function FollowedAgentCard({
               );
             })}
           </View>
+          ) : null}
 
           <ScrollView
             style={{ maxHeight: middleHeight }}

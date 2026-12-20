@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cardContentFor, cardMenuItems, cardViewReducer, INITIAL_CARD_VIEW } from "./card-view";
 
-test("Skim is the default and the segmented control switches to Full and back", () => {
+test("Skim is the default, the control starts hidden, and the first press reveals it", () => {
   assert.equal(INITIAL_CARD_VIEW.mode, "skim");
-  const full = cardViewReducer(INITIAL_CARD_VIEW, { type: "set-mode", mode: "full" });
-  assert.equal(full.mode, "full");
-  assert.equal(cardViewReducer(full, { type: "set-mode", mode: "skim" }).mode, "skim");
-  assert.equal(cardViewReducer(INITIAL_CARD_VIEW, { type: "toggle-details" }).mode, "full");
+  assert.equal(INITIAL_CARD_VIEW.touched, false);
+  const firstPress = cardViewReducer(INITIAL_CARD_VIEW, { type: "toggle-details" });
+  assert.equal(firstPress.mode, "full");
+  assert.equal(firstPress.touched, true);
+  const backToSkim = cardViewReducer(firstPress, { type: "set-mode", mode: "skim" });
+  assert.equal(backToSkim.mode, "skim");
+  assert.equal(backToSkim.touched, true);
 });
 
 test("... toggles the inline action row and hides it on the next tap", () => {
