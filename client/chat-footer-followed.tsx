@@ -107,7 +107,7 @@ export function FollowedAgentsFooter({
   const composers = useComposers({ agentId });
   const composer = composers[0] ?? null;
   const prefillOnCardOpen =
-    settings.status === "ready" ? settings.values.prefillOnCardOpen : true;
+    settings.status === "ready" ? settings.values.prefillOnCardOpen : false;
   const previousOpenIds = useRef<string[]>([]);
 
   useEffect(() => {

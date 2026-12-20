@@ -81,7 +81,7 @@ a checkmark.
   selected agent separately, so their contexts stay isolated.
 
 Opening a card selects that agent as the target. With the
-`prefillOnCardOpen` setting (default on), an empty composer is pre-filled with
+`prefillOnCardOpen` setting (default off, configurable), an empty composer is pre-filled with
 `/to ` so only the message remains; existing text is never overwritten, and
 closing the card or clearing the target leaves typed text alone.
 

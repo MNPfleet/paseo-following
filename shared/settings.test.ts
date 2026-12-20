@@ -72,7 +72,7 @@ test("the Here/Everywhere tier persists per workspace and defaults to Here", () 
   assert.equal(followingTierFor(here, "w1"), "here");
 });
 
-test("prefill on card open defaults on and can be turned off", () => {
-  assert.equal(PickerSettingsSchema.parse({}).prefillOnCardOpen, true);
-  assert.equal(PickerSettingsSchema.parse({ prefillOnCardOpen: false }).prefillOnCardOpen, false);
+test("prefill on card open defaults off and stays configurable", () => {
+  assert.equal(PickerSettingsSchema.parse({}).prefillOnCardOpen, false);
+  assert.equal(PickerSettingsSchema.parse({ prefillOnCardOpen: true }).prefillOnCardOpen, true);
 });
