@@ -246,11 +246,12 @@ export function buildParticipantOptions(
   agents: readonly AliasAgent[],
   query: string,
   existingIds: readonly string[],
-  limit = 8,
+  currentWorkspaceId: string,
+  limit = 20,
 ): PickerTargetGroup[] {
   return buildPickerGroups(
     agents,
-    { currentWorkspaceId: "", includeAllWorkspaces: true },
+    { currentWorkspaceId, includeAllWorkspaces: true },
     query,
   )
     .filter((group) => !existingIds.includes(group.primary.id))

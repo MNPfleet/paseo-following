@@ -2,7 +2,7 @@ import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { useAgent, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { settingsRpc } from "@getpaseo/plugin";
 import { ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import {
@@ -26,6 +26,10 @@ import {
 import { cardMaxHeight, footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
 import { FollowedAgentChip } from "./followed-agent-chip";
+import {
+  INITIAL_PARTICIPANT_PICKER,
+  participantPickerReducer,
+} from "./participant-picker";
 import { StatusAvatar } from "./status-avatar";
 
 export function FollowedAgentsFooter({
@@ -42,8 +46,10 @@ export function FollowedAgentsFooter({
   const settings = useSettings(pickerSettings);
   const writeSettings = useRpc(settingsRpc(PICKER_SETTINGS_ID).write);
   const [agents, setAgents] = useState<AliasAgent[]>([]);
-  const [adding, setAdding] = useState(false);
-  const [pickerQuery, setPickerQuery] = useState("");
+  const [picker, dispatchPicker] = useReducer(
+    participantPickerReducer,
+    INITIAL_PARTICIPANT_PICKER,
+  );
   const [expandedAgentIds, setExpandedAgentIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -81,8 +87,8 @@ export function FollowedAgentsFooter({
     [resolution.followed],
   );
   const pickerOptions = useMemo(
-    () => footerPickerOptions(agents, pickerQuery, followedIds),
-    [agents, pickerQuery, followedIds],
+    () => footerPickerOptions(agents, picker.query, followedIds, workspaceKey),
+    [agents, picker.query, followedIds, workspaceKey],
   );
   const expandedAgents = expandedAgentIds
     .map((id) => tierAgents.find((agent) => agent.id === id))
@@ -230,12 +236,19 @@ export function FollowedAgentsFooter({
                 onSeen={(timestamp) => markSeen(agent.id, timestamp)}
               />
             ))}
-            {!adding ? (
-              <Pressable onPress={() => setAdding(true)} style={{ width: 68, alignItems: "center", gap: 2 }}>
-                <StatusAvatar tone="muted" theme={theme} label="+" size={44} />
-                <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10 }}>Add</Text>
-              </Pressable>
-            ) : null}
+            <Pressable
+              onPress={() => dispatchPicker({ type: "toggle" })}
+              style={{ width: 68, alignItems: "center", gap: 2 }}
+            >
+              <StatusAvatar
+                tone="muted"
+                theme={theme}
+                label="+"
+                size={44}
+                filled={picker.open}
+              />
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10 }}>Add</Text>
+            </Pressable>
           </ScrollView>
           {expandedAgents.map((expandedAgent) => (
             <FollowedAgentCard
@@ -259,46 +272,68 @@ export function FollowedAgentsFooter({
             />
           ))}
 
-      {adding ? (
-        <View style={{ gap: 4 }}>
-          <TextInput
-            value={pickerQuery}
-            onChangeText={setPickerQuery}
-            placeholder="Search agents to pin"
-            placeholderTextColor={theme.colors.foregroundMuted}
-            autoFocus
-            style={{
-              color: theme.colors.foreground,
-              borderWidth: 1,
-              borderColor: theme.colors.border,
-              borderRadius: 8,
-              paddingHorizontal: 8,
-              paddingVertical: 6,
-            }}
+      {picker.open ? (
+        <>
+          <Pressable
+            onPress={() => dispatchPicker({ type: "close" })}
+            style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 }}
           />
-          {pickerOptions.map((group) => (
-            <Pressable
-              key={group.key}
-              onPress={() => {
-                togglePin(group.primary.id, true);
-                setPickerQuery("");
-                setAdding(false);
-              }}
-              style={{ paddingVertical: 4 }}
-            >
-              <Text style={{ color: theme.colors.foreground, fontSize: 12 }}>
-                {group.name}
-                {group.count > 1 ? ` ×${group.count}` : ""} · {group.primary.status} ·{" "}
-                {group.primary.workspaceName ?? "unknown workspace"}
+          <View style={{ gap: 4, zIndex: 2 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <TextInput
+                value={picker.query}
+                onChangeText={(value) => dispatchPicker({ type: "query", value })}
+                onKeyPress={(event) =>
+                  dispatchPicker({ type: "key", key: event.nativeEvent.key })
+                }
+                placeholder="Search agents to pin"
+                placeholderTextColor={theme.colors.foregroundMuted}
+                autoFocus
+                style={{
+                  flex: 1,
+                  color: theme.colors.foreground,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                  borderRadius: 8,
+                  paddingHorizontal: 8,
+                  paddingVertical: 6,
+                }}
+              />
+              <Pressable
+                accessibilityLabel="Close agent search"
+                hitSlop={8}
+                onPress={() => dispatchPicker({ type: "close" })}
+              >
+                <Text style={{ color: theme.colors.foregroundMuted, fontSize: 16 }}>×</Text>
+              </Pressable>
+            </View>
+            {pickerOptions.map((group) => (
+              <Pressable
+                key={group.key}
+                onPress={() => {
+                  togglePin(group.primary.id, true);
+                  dispatchPicker({ type: "close" });
+                }}
+                style={{ paddingVertical: 4 }}
+              >
+                <Text style={{ color: theme.colors.foreground, fontSize: 12 }}>
+                  {group.name}
+                  {group.count > 1 ? ` ×${group.count}` : ""} · {group.primary.status} ·{" "}
+                  {group.primary.workspaceName ?? "Unnamed workspace"}
+                </Text>
+              </Pressable>
+            ))}
+            {pickerOptions.length === 0 ? (
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+                No matching agents.
               </Text>
-            </Pressable>
-          ))}
-          {pickerOptions.length === 0 ? (
-            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-              No matching agents.
-            </Text>
-          ) : null}
-        </View>
+            ) : pickerOptions.length >= 20 ? (
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+                Showing 20 agents. Refine your search for more.
+              </Text>
+            ) : null}
+          </View>
+        </>
       ) : null}
     </View>
   );

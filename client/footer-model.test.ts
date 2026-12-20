@@ -61,11 +61,11 @@ test("the footer picker reuses the picker model and hides followed agents", () =
     agent("a3", { title: "Builder", workspaceId: "w1", workspaceName: "Alpha" }),
   ];
   assert.deepEqual(
-    footerPickerOptions(agents, "", ["a1"]).map((group) => group.primary.id),
+    footerPickerOptions(agents, "", ["a1"], "w1").map((group) => group.primary.id),
     ["a3", "a2"],
   );
   assert.deepEqual(
-    footerPickerOptions(agents, "ellis", []).map((group) => group.primary.id),
+    footerPickerOptions(agents, "ellis", [], "w1").map((group) => group.primary.id),
     ["a1", "a2"],
   );
 });

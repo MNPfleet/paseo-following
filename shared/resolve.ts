@@ -83,8 +83,8 @@ export function agentDisplayName(agent: AliasAgent): string {
   return title && title.length > 0 ? title : agent.id;
 }
 
-export function agentWorkspaceLabel(agent: AliasAgent): string | null {
-  return agent.workspaceName?.trim() || agent.workspaceId?.trim() || null;
+export function agentWorkspaceLabel(agent: AliasAgent): string {
+  return agent.workspaceName?.trim() || "Unnamed workspace";
 }
 
 export function isArchived(agent: AliasAgent): boolean {

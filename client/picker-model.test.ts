@@ -157,11 +157,27 @@ test("participant options reuse the picker model and exclude existing members", 
     agent({ id: "a3", title: "Builder", workspaceId: "w1", workspaceName: "Alpha" }),
   ];
   assert.deepEqual(
-    buildParticipantOptions(agents, "", ["a1"]).map((group) => group.primary.id),
+    buildParticipantOptions(agents, "", ["a1"], "w1").map((group) => group.primary.id),
     ["a3", "a2"],
   );
   assert.deepEqual(
-    buildParticipantOptions(agents, "ellis", []).map((group) => group.primary.id),
+    buildParticipantOptions(agents, "ellis", [], "w1").map((group) => group.primary.id),
     ["a1", "a2"],
   );
+});
+
+test("participant options dedupe names, cap at 20, and never show a raw workspace id", () => {
+  const agents = [
+    agent({ id: "dup-old", title: "Ellis", workspaceId: "w1", workspaceName: "Alpha", lastUserMessageAt: "2026-01-01T00:00:00Z" }),
+    agent({ id: "dup-new", title: "ellis", workspaceId: "w1", workspaceName: "Alpha", lastUserMessageAt: "2026-01-02T00:00:00Z" }),
+    agent({ id: "unnamed", title: "Nameless Place", workspaceId: "wks_raw_id", workspaceName: null }),
+    ...Array.from({ length: 25 }, (_, index) => agent({ id: `g${index}`, title: `Group ${index}` })),
+  ];
+  const options = buildParticipantOptions(agents, "", [], "w1");
+  assert.equal(options.length, 20);
+  const ellis = options.filter((group) => group.name.toLowerCase() === "ellis");
+  assert.equal(ellis.length, 1);
+  assert.equal(ellis[0].primary.id, "dup-new");
+  const unnamed = buildParticipantOptions(agents, "nameless", [], "w1")[0];
+  assert.equal(unnamed.primary.workspaceName, "Unnamed workspace");
 });

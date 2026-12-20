@@ -107,8 +107,11 @@ Interactive agent chats get one compact, read-only footer item:
 - **Bounded cards:** card height is capped, the message tail scrolls inside it,
   long text wraps, and the last known content or a skeleton stays in place while
   a tail loads so the composer is not pushed off screen with two cards open.
-- **Add agent** (a `+` chip in compact mode) opens the same searchable picker
-  model and pins the chosen agent; every card also has Unpin.
+- **Add agent** (the `+` chip) opens the same searchable picker model and pins
+  the chosen agent; every card also has Unpin. The picker dedupes by agent name,
+  orders this workspace first, caps at 20 rows with a refine hint, and labels a
+  missing workspace "Unnamed workspace". It closes with its `×`, Escape (or
+  backspace on an empty query), a tap outside, or the `+` chip again.
 - **Strictly read-only:** the cards never send to or append into any agent's
   timeline. Pin/unpin only changes plugin settings.
 - **Read aloud:** a card's speaker control renders its summary with local piper

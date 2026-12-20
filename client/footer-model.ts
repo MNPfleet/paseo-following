@@ -52,9 +52,10 @@ export function footerPickerOptions(
   agents: readonly AliasAgent[],
   query: string,
   followedIds: readonly string[],
-  limit = 8,
+  currentWorkspaceId: string,
+  limit = 20,
 ) {
-  return buildParticipantOptions(agents, query, followedIds, limit);
+  return buildParticipantOptions(agents, query, followedIds, currentWorkspaceId, limit);
 }
 
 export type CardStatusTone = AgentStatusTone;
