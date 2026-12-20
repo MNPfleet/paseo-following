@@ -116,7 +116,8 @@ export function FollowedAgentCard({
   const [replyText, setReplyText] = useState("");
   const [replyError, setReplyError] = useState<string | null>(null);
   const replyInput = useRef<React.ComponentRef<typeof TextInput> | null>(null);
-  const { entries, error, loading } = useTimelineTail(agent.id, view.detailsExpanded ? 40 : 6);
+  const full = view.mode === "full";
+  const { entries, error, loading } = useTimelineTail(agent.id, full ? 40 : 6);
   const live = useAgent(agent.id, (snapshot) => ({
     status: snapshot.status,
     requiresAttention: snapshot.requiresAttention,
@@ -132,10 +133,9 @@ export function FollowedAgentCard({
   const middleHeight = middleMaxHeight(maxHeight, replyRowVisible(replyState), view.menuOpen);
   const maxTailRows = tailRowLimit(middleHeight, replyRowVisible(replyState));
   const messages = useMemo(() => {
-    if (!view.detailsExpanded) return cardMessages.slice(-2);
-    if (maxTailRows === 0) return [];
+    if (!full || maxTailRows === 0) return [];
     return cardMessages.slice(-maxTailRows);
-  }, [cardMessages, view.detailsExpanded, maxTailRows]);
+  }, [cardMessages, full, maxTailRows]);
   const reply = useMemo(
     () => [...cardMessages].reverse().find((message) => message.role === "agent") ?? null,
     [cardMessages],
@@ -304,21 +304,45 @@ export function FollowedAgentCard({
             ) : null}
           </Pressable>
 
-          <Pressable
-            onPress={() => dispatch({ type: "toggle-details" })}
-            style={{ flexDirection: "row", alignItems: "center", gap: 2 }}
+          <View
+            style={{
+              flexDirection: "row",
+              alignSelf: "flex-start",
+              padding: 2,
+              borderRadius: 999,
+              backgroundColor: theme.colors.surface2,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            }}
           >
-            <Text style={{ color: theme.colors.accent, fontSize: 11, fontWeight: "600" }}>
-              Details
-            </Text>
-            <Icon
-              name={view.detailsExpanded ? "ChevronUp" : "ChevronDown"}
-              size={12}
-              color={theme.colors.accent}
-            />
-          </Pressable>
+            {(["skim", "full"] as const).map((mode) => {
+              const active = view.mode === mode;
+              return (
+                <Pressable
+                  key={mode}
+                  onPress={() => dispatch({ type: "set-mode", mode })}
+                  style={{
+                    paddingVertical: 3,
+                    paddingHorizontal: 9,
+                    borderRadius: 999,
+                    backgroundColor: active ? theme.colors.foreground : "transparent",
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: active ? theme.colors.surface0 : theme.colors.foregroundMuted,
+                      fontSize: 10,
+                      fontWeight: active ? "700" : "500",
+                    }}
+                  >
+                    {mode === "skim" ? "Skim" : "Full"}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
-          {view.detailsExpanded ? (
+          {full ? (
             <View>
               {messages.map((message) => (
                 <Text key={message.id} style={{ color: theme.colors.foreground, fontSize: 12 }}>

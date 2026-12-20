@@ -17,26 +17,31 @@ export function cardMenuItems(input: {
   ];
 }
 
+export type CardMode = "skim" | "full";
+
 export interface CardViewState {
-  detailsExpanded: boolean;
+  mode: CardMode;
   menuOpen: boolean;
 }
 
 export type CardViewEvent =
+  | { type: "set-mode"; mode: CardMode }
   | { type: "toggle-details" }
   | { type: "toggle-menu" }
   | { type: "close-menu" }
   | { type: "menu-action"; action: CardMenuActionId };
 
 export const INITIAL_CARD_VIEW: CardViewState = {
-  detailsExpanded: false,
+  mode: "skim",
   menuOpen: false,
 };
 
 export function cardViewReducer(state: CardViewState, event: CardViewEvent): CardViewState {
   switch (event.type) {
+    case "set-mode":
+      return { ...state, mode: event.mode };
     case "toggle-details":
-      return { ...state, detailsExpanded: !state.detailsExpanded };
+      return { ...state, mode: state.mode === "skim" ? "full" : "skim" };
     case "toggle-menu":
       return { ...state, menuOpen: !state.menuOpen };
     case "close-menu":
