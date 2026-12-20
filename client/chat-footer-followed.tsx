@@ -8,7 +8,6 @@ import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import { agentReplyRpc } from "../shared/contracts";
 import {
   CARD_IDLE_TIMEOUT_MS,
-  FOLLOWING_TIERS,
   followingTierFor,
   type FollowingTier,
   openAgentIdsFor,
@@ -28,6 +27,7 @@ import {
   longPressChip,
   pressChip,
   resolveFollowedAgents,
+  tierControlOptions,
   visibleFollowingAgents,
 } from "./footer-model";
 import { footerMaxHeight } from "./card-layout";
@@ -382,7 +382,7 @@ export function FollowedAgentsFooter({
             </ScrollView>
             <Pressable
               onPress={() =>
-                setCompactExpanded((current) => pressTierPill({ expanded: current, tier }).expanded)
+                setCompactExpanded((current) => pressTierPill(current))
               }
               style={{
                 flexDirection: "row",
@@ -398,7 +398,7 @@ export function FollowedAgentsFooter({
             >
               <Icon name="Eye" size={11} color={theme.colors.foregroundMuted} />
               <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>
-                {tier === "here" ? "Here" : tier === "main" ? "Main" : "Everywhere"}
+                {tierControlOptions(tier).find((item) => item.selected)?.label ?? "Here"}
               </Text>
               <Icon name="ChevronDown" size={11} color={theme.colors.foregroundMuted} />
             </Pressable>
@@ -420,8 +420,9 @@ export function FollowedAgentsFooter({
             borderColor: theme.colors.border,
           }}
         >
-          {FOLLOWING_TIERS.map((option) => {
-            const active = tier === option;
+          {tierControlOptions(tier).map((item) => {
+            const active = item.selected;
+            const option = item.tier;
             return (
               <Pressable
                 key={option}
@@ -440,7 +441,7 @@ export function FollowedAgentsFooter({
                     fontWeight: active ? "700" : "500",
                   }}
                 >
-                  {option === "here" ? "Here" : option === "main" ? "Main" : "Everywhere"}
+                  {item.label}
                 </Text>
               </Pressable>
             );
