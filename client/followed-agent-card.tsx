@@ -25,6 +25,8 @@ import {
   INITIAL_CARD_VIEW,
   type CardMenuActionId,
 } from "./card-view";
+import { annotateCached } from "./annotation-cache";
+import { buildAnnotatedSegments } from "./annotate-message";
 import { mapAgentStatusPill, timelineMessages } from "./footer-model";
 import { formatRelativeTime } from "./picker-model";
 import {
@@ -33,7 +35,6 @@ import {
   readAloudLoaded,
   type ReadAloudState,
 } from "./read-aloud";
-import { summarizeReply } from "./reply-summary";
 import { useTimelineTail } from "./use-timeline-tail";
 
 export type PlayAudio = (source: { base64: string; mimeType: string }) => Promise<void>;
@@ -137,7 +138,14 @@ export function FollowedAgentCard({
     () => [...cardMessages].reverse().find((message) => message.role === "agent") ?? null,
     [cardMessages],
   );
-  const summary = reply ? summarizeReply(reply.text) : null;
+  const annotation = useMemo(
+    () => (reply ? annotateCached(reply.id, reply.text) : []),
+    [reply?.id, reply?.text],
+  );
+  const annotated = useMemo(
+    () => (reply ? buildAnnotatedSegments(reply.text, annotation) : []),
+    [reply?.text, annotation],
+  );
   const lastTimestamp = entries[entries.length - 1]?.timestamp ?? live?.lastActivityAt ?? null;
   const relative = formatRelativeTime(lastTimestamp, new Date());
   const name = agent.title?.trim() || agent.id;
@@ -152,24 +160,23 @@ export function FollowedAgentCard({
   }, [reply?.timestamp, onReplySeen, hostId, agent.id]);
 
   const readAloud = useCallback(async () => {
-    if (!summary?.headline || readState !== "idle") return;
+    if (!reply?.text || readState !== "idle") return;
     setReadError(null);
     setReadState((current) => pressReadAloud(current));
     try {
-      const text = [summary.headline, ...summary.bullets].join(". ");
-      const audio = await renderSpeech({ text });
+      const audio = await renderSpeech({ text: reply.text });
       setReadState((current) => readAloudLoaded(current));
       await playAudio(audio);
     } catch (speechError) {
       setReadError(
         speechError instanceof Error && speechError.message
           ? speechError.message
-          : "Could not read this summary aloud.",
+          : "Could not read this message aloud.",
       );
     } finally {
       setReadState("idle");
     }
-  }, [summary, readState, renderSpeech, playAudio]);
+  }, [reply?.text, readState, renderSpeech, playAudio]);
 
   const sendReply = useCallback(async () => {
     const validation = validateReplyText(replyText);
@@ -325,24 +332,42 @@ export function FollowedAgentCard({
                   }}
                 />
               ) : content.showSummary ? (
-                summary?.headline ? (
-                  <View style={{ gap: 2 }}>
-                    <Text
-                      style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}
-                      numberOfLines={2}
-                    >
-                      {summary.headline}
-                    </Text>
-                    {summary.bullets.map((bullet, index) => (
+                reply ? (
+                  <Text style={{ color: theme.colors.foreground, fontSize: 12 }}>
+                    {annotated.map((segment) => (
                       <Text
-                        key={`${index}:${bullet}`}
-                        style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}
-                        numberOfLines={2}
+                        key={`${segment.start}:${segment.end}`}
+                        style={
+                          segment.type === "key_point"
+                            ? {
+                                color: theme.colors.foreground,
+                                fontWeight: "700",
+                                textDecorationLine: "underline",
+                                textDecorationColor: theme.colors.statusDanger,
+                              }
+                            : segment.type === "decision"
+                              ? {
+                                  backgroundColor: theme.colors.accent,
+                                  color: theme.colors.accentForeground,
+                                  fontWeight: "600",
+                                }
+                              : segment.type === "question"
+                                ? {
+                                    backgroundColor: theme.colors.statusWarning,
+                                    color: theme.colors.surface0,
+                                    fontWeight: "600",
+                                  }
+                                : {
+                                    color: segment.dimmed
+                                      ? theme.colors.foregroundMuted
+                                      : theme.colors.foreground,
+                                  }
+                        }
                       >
-                        • {bullet}
+                        {segment.text}
                       </Text>
                     ))}
-                  </View>
+                  </Text>
                 ) : null
               ) : (
                 content.messages.map((message) => (

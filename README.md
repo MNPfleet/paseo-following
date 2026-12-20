@@ -97,10 +97,12 @@ Interactive agent chats get one compact, read-only footer item:
   auto-follow of every agent.
 - **Each card** has a header status pill (live `useAgent` state: Working / Idle /
   Needs attention / Error / Unreachable) that toggles the card, a right-aligned
-  relative time, the agent name, a muted summary of the latest reply (headline
-  plus up to two bullets) in **Skim**, or the complete fetched message tail in
-  **Full** with the summary hidden. A tap anywhere on the middle body toggles the
-  mode, and the Skim/Full segmented control stays hidden until that first press
+  relative time, the agent name, and in **Skim** the latest reply itself with
+  deterministic local semantic highlights (red-underlined key points, accent
+  decisions, amber questions, dimmed plain sentences; fenced code is skipped and
+  annotations are cached by message id + content), or the complete fetched
+  message tail unchanged in **Full**. A tap anywhere on the middle body toggles
+  the mode, and the Skim/Full segmented control stays hidden until that first press
   (then it works too); the tail is fetched once at a generous limit, so switching
   modes never waits on a new read. The header and
   bottom row (wide Reply plus chat and `...`
