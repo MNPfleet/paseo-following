@@ -46,6 +46,7 @@ import {
 } from "./multi-picker-model";
 import { StatusAvatar, StatusDot } from "./status-avatar";
 import { setFollowingChipCount } from "./following-presence";
+import { pressTierPill, selectTier } from "./following-tier-control";
 import { shouldMountSheet, sheetTitle, type SheetMode } from "./sheet-state";
 import { subscribeMultiPickerRequest, takeMultiPickerRequest } from "./multi-picker-request";
 import { setSelectedTarget } from "./target-selection";
@@ -79,6 +80,7 @@ export function FollowedAgentsFooter({
   const [broadcastRows, setBroadcastRows] = useState<BroadcastResultRow[]>([]);
   const sendToAgent = useRpc(agentReplyRpc);
   const [expandedAgentIds, setExpandedAgentIds] = useState<string[]>([]);
+  const [compactTierOpen, setCompactTierOpen] = useState(false);
 
   useEffect(() => {
     void Promise.all([
@@ -122,7 +124,7 @@ export function FollowedAgentsFooter({
   );
   const compactWindow = useMemo(() => compactChipWindow(followingAgents, 6), [followingAgents]);
   const followingRowStyle =
-    settings.status === "ready" ? settings.values.followingRowStyle : "detailed";
+    settings.status === "ready" ? settings.values.followingRowStyle : "compact";
   const pickerSections = useMemo(
     () => multiPickerSections(agents, workspaceKey, agentId, includeClosed),
     [agents, workspaceKey, agentId, includeClosed],
@@ -378,42 +380,69 @@ export function FollowedAgentsFooter({
                 <Text style={{ color: theme.colors.foregroundMuted }}>+</Text>
               </Pressable>
             </ScrollView>
-            <View
-              style={{
-                flexDirection: "row",
-                padding: 2,
-                borderRadius: 999,
-                backgroundColor: theme.colors.surface2,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-              }}
-            >
-              {FOLLOWING_TIERS.map((option) => {
-                const active = tier === option;
-                return (
-                  <Pressable
-                    key={option}
-                    onPress={() => setTier(option)}
-                    style={{
-                      paddingVertical: 3,
-                      paddingHorizontal: 5,
-                      borderRadius: 999,
-                      backgroundColor: active ? theme.colors.foreground : "transparent",
-                    }}
-                  >
-                    <Text
+            {compactTierOpen ? (
+              <View
+                style={{
+                  flexDirection: "row",
+                  padding: 2,
+                  borderRadius: 999,
+                  backgroundColor: theme.colors.surface2,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                }}
+              >
+                {FOLLOWING_TIERS.map((option) => {
+                  const active = tier === option;
+                  return (
+                    <Pressable
+                      key={option}
+                      onPress={() => {
+                        const next = selectTier({ open: true, tier }, option);
+                        setTier(next.tier);
+                        setCompactTierOpen(next.open);
+                      }}
                       style={{
-                        color: active ? theme.colors.surface0 : theme.colors.foregroundMuted,
-                        fontSize: textStyles(theme).sizes.tiny,
-                        fontWeight: active ? "700" : "500",
+                        paddingVertical: 3,
+                        paddingHorizontal: 5,
+                        borderRadius: 999,
+                        backgroundColor: active ? theme.colors.foreground : "transparent",
                       }}
                     >
-                      {option === "here" ? "Here" : option === "main" ? "Main" : "Everywhere"}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+                      <Text
+                        style={{
+                          color: active ? theme.colors.surface0 : theme.colors.foregroundMuted,
+                          fontSize: textStyles(theme).sizes.tiny,
+                          fontWeight: active ? "700" : "500",
+                        }}
+                      >
+                        {option === "here" ? "Here" : option === "main" ? "Main" : "Everywhere"}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => setCompactTierOpen(pressTierPill({ open: false, tier }).open)}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 3,
+                  paddingVertical: 5,
+                  paddingHorizontal: 8,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.surface2,
+                }}
+              >
+                <Icon name="Eye" size={11} color={theme.colors.foregroundMuted} />
+                <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>
+                  {tier === "here" ? "Here" : tier === "main" ? "Main" : "Everywhere"}
+                </Text>
+                <Icon name="ChevronDown" size={11} color={theme.colors.foregroundMuted} />
+              </Pressable>
+            )}
           </View>
         </>
       ) : (
