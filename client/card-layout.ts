@@ -1,20 +1,23 @@
 export const SKIM_CARD_HEIGHT = 300;
-const FOOTER_CHROME = 80;
+export const SKIM_CARD_HEIGHT_MULTI = 220;
+export const FIXED_CHROME_HEIGHT = 168;
+export const FOOTER_CHROME_HEIGHT = 80;
+export const FOOTER_MAX_HEIGHT = 520;
 
 /** Skim stays compact; Full takes the footer budget, or half of it for two cards. */
 export function cardHeightFor(
   openCount: number,
   mode: "skim" | "full",
-  footerBudget = footerMaxHeight(),
+  footerBudget = FOOTER_MAX_HEIGHT,
 ): number {
   if (mode === "full") {
-    const usable = footerBudget - FOOTER_CHROME;
+    const usable = footerBudget - FOOTER_CHROME_HEIGHT;
     return openCount > 1 ? Math.floor(usable / 2) : usable;
   }
-  return openCount > 1 ? Math.min(SKIM_CARD_HEIGHT, 220) : SKIM_CARD_HEIGHT;
+  return openCount > 1
+    ? Math.min(SKIM_CARD_HEIGHT, SKIM_CARD_HEIGHT_MULTI)
+    : SKIM_CARD_HEIGHT;
 }
-
-const FIXED_CHROME_HEIGHT = 168;
 
 /** Header, title, pill row and bottom row stay fixed; the middle scrolls. */
 export function fixedChromeHeight(): number {
@@ -31,5 +34,5 @@ export function middleMaxHeight(
 }
 
 export function footerMaxHeight(): number {
-  return 520;
+  return FOOTER_MAX_HEIGHT;
 }
