@@ -1,35 +1,35 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  cardMaxHeight,
+  cardHeightFor,
   fixedChromeHeight,
   footerMaxHeight,
   middleMaxHeight,
+  SKIM_CARD_HEIGHT,
 } from "./card-layout";
 
-test("two open cards get a shorter bound than one, and the footer fits both", () => {
-  const one = cardMaxHeight(1);
-  const two = cardMaxHeight(2);
-  assert.ok(two < one);
-  assert.ok(middleMaxHeight(two) < two);
-  assert.ok(fixedChromeHeight() > 0);
-  assert.ok(footerMaxHeight() >= two * 2);
+test("Skim keeps the compact height for one and two cards", () => {
+  assert.equal(cardHeightFor(1, "skim"), SKIM_CARD_HEIGHT);
+  assert.ok(cardHeightFor(2, "skim") < SKIM_CARD_HEIGHT);
 });
 
-test("Full grows a single card, shares the cap between two, and leaves Skim alone", () => {
-  const skimOne = cardMaxHeight(1);
-  const skimTwo = cardMaxHeight(2);
-  const fullOne = cardMaxHeight(1, true);
-  const fullTwo = cardMaxHeight(2, true);
-  assert.ok(fullOne > skimOne);
-  assert.equal(cardMaxHeight(1), skimOne);
-  assert.equal(cardMaxHeight(2), skimTwo);
+test("Full single card uses the footer budget", () => {
+  const full = cardHeightFor(1, "full");
+  assert.ok(full > SKIM_CARD_HEIGHT);
+  assert.ok(full <= footerMaxHeight());
+  assert.ok(middleMaxHeight(full) > middleMaxHeight(SKIM_CARD_HEIGHT));
+});
+
+test("two Full cards share the footer budget", () => {
+  const fullTwo = cardHeightFor(2, "full");
+  assert.equal(fullTwo, Math.floor((footerMaxHeight() - 80) / 2));
   assert.ok(fullTwo * 2 <= footerMaxHeight());
-  assert.ok(middleMaxHeight(fullOne) > middleMaxHeight(skimOne));
+  assert.ok(fixedChromeHeight() > 0);
+  assert.ok(middleMaxHeight(fullTwo) >= 48);
 });
 
-test("the middle shrinks when the reply editor opens, and tail rows shrink too", () => {
-  const card = cardMaxHeight(1);
+test("the middle shrinks when the reply editor or menu opens", () => {
+  const card = cardHeightFor(1, "full");
   const middle = middleMaxHeight(card);
   assert.ok(middleMaxHeight(card, true) < middle);
   assert.ok(middleMaxHeight(card, false, true) < middle);

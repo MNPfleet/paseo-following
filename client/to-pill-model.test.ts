@@ -9,6 +9,7 @@ import {
   shouldShowToPill,
   suggestedAgents,
   suggestedSubtitle,
+  toPopoverModel,
 } from "./to-pill-model";
 
 test("the To pill is hidden only when there is no target and other chips exist", () => {
@@ -78,4 +79,35 @@ test("suggested subtitles name kind, workspace, and status", () => {
     suggestedSubtitle(subject, new Date("2026-01-02T12:00:00Z")),
     "reviewer · Alpha · idle 2h",
   );
+});
+
+test("the quick popover section model has suggestions, counts, labels, and swap", () => {
+  const agents = [
+    agent({ id: "here-idle", title: "Here Idle", workspaceId: "w1", workspaceName: "Alpha", status: "idle", lastUserMessageAt: "2026-01-02T00:00:00Z" }),
+    agent({ id: "here-busy", title: "Here Busy", workspaceId: "w1", workspaceName: "Alpha", status: "running" }),
+    agent({ id: "there-idle", title: "There Idle", workspaceId: "w2", workspaceName: "Beta", status: "idle" }),
+    agent({ id: "closed", title: "Closed", workspaceId: "w1", status: "closed" }),
+    agent({ id: "me", title: "Me", workspaceId: "w1", status: "idle" }),
+  ];
+  const model = toPopoverModel({
+    agents,
+    currentWorkspaceId: "w1",
+    currentAgentId: "me",
+    selectedIds: ["here-idle"],
+  });
+  assert.deepEqual(model.suggested.map((entry) => entry.id), ["here-idle", "here-busy", "there-idle"]);
+  assert.deepEqual(model.idleHere.map((entry) => entry.id), ["here-idle"]);
+  assert.equal(model.allAgentsCount, 3);
+  assert.equal(model.selectionLabel, "To: Here Idle");
+  assert.deepEqual(model.swapNextIds, ["here-busy"]);
+
+  const many = toPopoverModel({
+    agents,
+    currentWorkspaceId: "w1",
+    currentAgentId: "me",
+    selectedIds: ["here-idle", "here-busy"],
+    includeClosed: true,
+  });
+  assert.equal(many.selectionLabel, "To: 2 agents");
+  assert.equal(many.allAgentsCount, 4);
 });

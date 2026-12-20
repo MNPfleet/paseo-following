@@ -108,8 +108,9 @@ Interactive agent chats get one compact, read-only footer item:
   bottom row (wide Reply plus chat and `...`
   buttons) stay fixed; `...` toggles an inline row with Pin/Unpin, Read aloud, and
   Open chat. Only the middle scrolls: Skim keeps the compact card height, while
-  Full grows to the available footer height (two Full cards share it), so the
-  whole message stays scrollable without pushing the composer away. The reply
+  Full clamps itself to the available footer budget (two Full cards share it),
+  so the whole message stays scrollable to its last line without pushing the
+  composer away. The reply
   editor opens in the fixed region directly
   above the bottom row, focuses its input, and shrinks the middle so no row is cut
   off.

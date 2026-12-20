@@ -90,3 +90,51 @@ export function suggestedSubtitle(agent: AliasAgent, now: Date): string {
   const relative = formatRelativeTime(agent.lastUserMessageAt, now).replace(/ ago$/, "");
   return `${kind} · ${agentWorkspaceLabel(agent)} · ${status} ${relative}`;
 }
+
+export interface ToPopoverModel {
+  suggested: AliasAgent[];
+  idleHere: AliasAgent[];
+  allAgentsCount: number;
+  selectionLabel: string;
+  swapNextIds: string[];
+}
+
+/** Everything the quick To popover renders, in one testable model. */
+export function toPopoverModel(input: {
+  agents: readonly AliasAgent[];
+  currentWorkspaceId: string;
+  currentAgentId?: string;
+  selectedIds: readonly string[];
+  cap?: number;
+  includeClosed?: boolean;
+}): ToPopoverModel {
+  const suggested = suggestedAgents(
+    input.agents,
+    input.currentWorkspaceId,
+    input.currentAgentId,
+    input.cap ?? 3,
+    input.includeClosed ?? false,
+  );
+  const names = input.selectedIds.map((id) => ({
+    name: input.agents.find((agent) => agent.id === id)?.title?.trim() || id,
+  }));
+  return {
+    suggested,
+    idleHere: idleAgentsInWorkspace(
+      input.agents,
+      input.currentWorkspaceId,
+      input.currentAgentId,
+    ),
+    allAgentsCount: input.agents.filter(
+      (agent) =>
+        agent.id !== input.currentAgentId &&
+        !agent.archivedAt &&
+        (input.includeClosed || agent.status !== "closed"),
+    ).length,
+    selectionLabel: pillLabel(names),
+    swapNextIds: cycleSelection(
+      input.selectedIds,
+      suggested.map((agent) => agent.id),
+    ),
+  };
+}

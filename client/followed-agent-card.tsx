@@ -7,7 +7,7 @@ import type { AgentPillTone } from "../shared/agent-status";
 import { agentReplyRpc, renderSpeechRpc } from "../shared/contracts";
 import { receiptDeepLink } from "../shared/receipt";
 import type { AliasAgent } from "../shared/resolve";
-import { middleMaxHeight } from "./card-layout";
+import { cardHeightFor, middleMaxHeight } from "./card-layout";
 import {
   pressReply,
   replyButtonLabel,
@@ -89,8 +89,8 @@ export function FollowedAgentCard({
   fromAgentId,
   hostId,
   theme,
-  maxHeight,
-  fullMaxHeight,
+  footerBudget,
+  openCardCount,
   pinned,
   onTogglePin,
   onCollapse,
@@ -102,8 +102,8 @@ export function FollowedAgentCard({
   fromAgentId: string;
   hostId: string;
   theme: PluginChatFooterItemProps["theme"];
-  maxHeight: number;
-  fullMaxHeight: number;
+  footerBudget: number;
+  openCardCount: number;
   pinned: boolean;
   onTogglePin(agentId: string, pinned: boolean): void;
   onCollapse?: () => void;
@@ -134,7 +134,7 @@ export function FollowedAgentCard({
     () => timelineMessages(entries, agent.title ?? agent.id),
     [entries, agent.title, agent.id],
   );
-  const effectiveMaxHeight = view.mode === "full" ? fullMaxHeight : maxHeight;
+  const effectiveMaxHeight = cardHeightFor(openCardCount, view.mode, footerBudget);
   const middleHeight = middleMaxHeight(
     effectiveMaxHeight,
     replyRowVisible(replyState),

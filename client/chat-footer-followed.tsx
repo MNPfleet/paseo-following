@@ -24,7 +24,7 @@ import {
   pressChip,
   resolveFollowedAgents,
 } from "./footer-model";
-import { cardMaxHeight, footerMaxHeight } from "./card-layout";
+import { footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
 import { FollowedAgentChip } from "./followed-agent-chip";
 import {
@@ -313,8 +313,8 @@ export function FollowedAgentsFooter({
               agent={expandedAgent}
               fromAgentId={agentId}
               hostId={host.id}
-              maxHeight={cardMaxHeight(expandedAgents.length)}
-              fullMaxHeight={cardMaxHeight(expandedAgents.length, true)}
+              footerBudget={footerMaxHeight()}
+              openCardCount={expandedAgents.length}
               theme={theme}
               pinned={pinnedAgentIds.includes(expandedAgent.id)}
               onTogglePin={togglePin}
