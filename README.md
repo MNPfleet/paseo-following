@@ -92,12 +92,16 @@ Interactive agent chats get one compact, read-only footer item:
   relative time, the agent name, and in **Skim** the latest reply itself with
   deterministic local semantic highlights (red-underlined key points, accent
   decisions, amber questions, dimmed plain sentences; fenced code is skipped and
-  annotations are cached by message id + content), or the complete fetched
-  message tail unchanged in **Full**. The first tap anywhere on the middle body
+  annotations are cached by message id + content), or in **Full** exactly one
+  complete message: the last agent reply after your most recent message
+  ("reply to my last message", the default) or the newest agent reply
+  ("latest"), scrollable with no other entries. The timeline does not label who
+  sent a user message, so the boundary is the last user-role message. The first
+  tap anywhere on the middle body
   opens Full and reveals the Skim/Full control; after that, body taps do nothing
   so the inner list can scroll freely (nested scrolling is enabled on Android),
-  and the control is the way back to Skim. The tail is fetched once at a generous
-  limit, so switching modes never waits on a new read. The header and
+  and the control is the way back to Skim. The tail is read short first, so
+  opening paints at once, and Full extends the window lazily. The header and
   bottom row (wide Reply plus chat and `...`
   buttons) stay fixed; `...` toggles an inline row with Pin/Unpin, Read aloud, and
   Open chat. Only the middle scrolls: Skim keeps the compact card height, while
@@ -111,7 +115,10 @@ Interactive agent chats get one compact, read-only footer item:
   with a stable `useSyncExternalStore` handle (covered by a render test that
   forces re-renders and asserts one subscription and no release):
   cards and chips read the same tail refetch and subscription, warm entries seed
-  the first paint, stable message ids merge streaming fragments, and an LRU
+  the first paint (an empty cache paints a skeleton immediately), and the first
+  read starts without waiting for the subscription to be ready; live events that
+  race it are replayed in sequence afterwards. Stable message ids merge streaming
+  fragments, and an LRU
   drops idle agents. `subscription_restored` and `replacement` refetch a small
   recent page; `rewind` is applied locally. Subscriptions are released when the
   last subscriber unmounts. There is no polling and no server hook.
@@ -127,7 +134,10 @@ Interactive agent chats get one compact, read-only footer item:
   (replacing any other); long-pressing a second adds it alongside, up to two,
   and a third long-press is ignored. The `+` chip adds an agent. The status pill
   in each card header closes that card. The tier, the open cards, and the
-  last-seen markers are remembered in plugin settings.
+  last-seen markers are remembered in plugin settings. An open card (including
+  one restored from settings) closes itself after the configured inactivity
+  (off, 30s, 1m, 2m default, or 5m); any interaction resets the clock, and
+  opening that agent's full chat or sending a reply closes it at once.
 - **Instant reply:** each card has a Reply affordance that expands to a short
   input, quick chips, and Send. It queues the message to that one agent
   (`activeTurnBehavior: "queue"`, never interrupting), shows sending/sent/failed
@@ -161,7 +171,8 @@ Out of scope: reply mirroring into native tabs, LLM calls.
 
 The plugin settings screen groups real options: Following (default Here/Main/Everywhere
 tier, include closed agents), Targets (suggested-agent count 1-5, include
-background agents), Composer (pre-fill `/to ` on card open, off by default),
+background agents), Composer (Full view mode, pre-fill `/to ` on card open, off
+by default, card auto-close timeout defaulting to 2 minutes),
 Speech (piper voice from the installed list, speech speed), Reply (editable
 quick-reply presets), and Data actions with confirmation (clear picker recents,
 last-seen markers, pinned agents, or reset everything). Values live in the
@@ -197,6 +208,7 @@ client/multi-picker-request.ts opens the full multi-select sheet from the To pop
 client/route-receipt.tsx timeline renderer
 client/chat-footer-followed.tsx  footer shell, inline follow picker, and settings writes
 client/followed-agent-card.tsx  read-only agent card with summary and read-aloud
+client/card-timer.ts           pure inactivity/auto-close state machine
 client/followed-agent-chip.tsx  compact avatar chip with unread lighting
 client/status-avatar.tsx  status dot/avatar shared by card and chip
 client/use-timeline-tail.ts  tail refetch plus timeline subscription lifecycle

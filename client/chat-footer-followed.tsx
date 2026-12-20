@@ -7,6 +7,7 @@ import { Pressable, Text, View } from "react-native";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import { agentReplyRpc } from "../shared/contracts";
 import {
+  CARD_IDLE_TIMEOUT_MS,
   FOLLOWING_TIERS,
   followingTierFor,
   type FollowingTier,
@@ -140,6 +141,10 @@ export function FollowedAgentsFooter({
     settings.status === "ready" ? settings.values.prefillOnCardOpen : false;
   const fullViewMode =
     settings.status === "ready" ? settings.values.fullViewMode : "reply-to-last";
+  const idleTimeoutMs =
+    settings.status === "ready"
+      ? CARD_IDLE_TIMEOUT_MS[settings.values.cardIdleTimeout]
+      : CARD_IDLE_TIMEOUT_MS["2m"];
   const previousOpenIds = useRef<string[]>([]);
 
   useEffect(() => {
@@ -395,6 +400,7 @@ export function FollowedAgentsFooter({
               playAudio={playAudio}
               quickReplies={quickReplies}
               fullViewMode={fullViewMode}
+              idleTimeoutMs={idleTimeoutMs}
             />
           ))}
 

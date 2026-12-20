@@ -132,6 +132,21 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
               value={values.prefillOnCardOpen}
               onValueChange={(prefillOnCardOpen) => patch({ prefillOnCardOpen })}
             />
+            <SettingsSelect
+              label="Card auto-close"
+              hint="Closes an open card after this much inactivity; any tap resets it."
+              value={values.cardIdleTimeout}
+              options={[
+                { value: "off", label: "Off" },
+                { value: "30s", label: "30 seconds" },
+                { value: "1m", label: "1 minute" },
+                { value: "2m", label: "2 minutes" },
+                { value: "5m", label: "5 minutes" },
+              ]}
+              onValueChange={(cardIdleTimeout) =>
+                patch({ cardIdleTimeout: cardIdleTimeout as PickerSettingsValues["cardIdleTimeout"] })
+              }
+            />
           </SettingsSection>
 
           <SettingsSection title="Speech">

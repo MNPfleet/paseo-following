@@ -6,6 +6,16 @@ export const PICKER_SETTINGS_ID = "to-router-picker";
 export const FOLLOWING_TIERS = ["here", "main", "everywhere"] as const;
 export type FollowingTier = (typeof FOLLOWING_TIERS)[number];
 
+export const CARD_IDLE_TIMEOUTS = ["off", "30s", "1m", "2m", "5m"] as const;
+export type CardIdleTimeout = (typeof CARD_IDLE_TIMEOUTS)[number];
+export const CARD_IDLE_TIMEOUT_MS: Record<CardIdleTimeout, number | null> = {
+  off: null,
+  "30s": 30_000,
+  "1m": 60_000,
+  "2m": 120_000,
+  "5m": 300_000,
+};
+
 export const PickerSettingsSchema = z.object({
   /** workspaceId -> the agentId last picked from the target picker there. */
   lastPickedByWorkspace: z.record(z.string(), z.string()).default({}),
@@ -23,6 +33,8 @@ export const PickerSettingsSchema = z.object({
   prefillOnCardOpen: z.boolean().default(false),
   /** What Full shows: the reply to my last message, or the newest agent reply. */
   fullViewMode: z.enum(["reply-to-last", "latest"]).default("reply-to-last"),
+  /** Close an open card after this much inactivity. */
+  cardIdleTimeout: z.enum(CARD_IDLE_TIMEOUTS).default("2m"),
   /** Tier used for workspaces without their own Here/Everywhere choice. */
   defaultFollowingTier: z.enum(FOLLOWING_TIERS).default("here"),
   /** Show closed agents in the pickers instead of hiding them. */

@@ -25,6 +25,7 @@ import {
   INITIAL_CARD_VIEW,
   type CardMenuActionId,
 } from "./card-view";
+import { cardTimerEvent, cardTimerRemainingMs, openCardTimer } from "./card-timer";
 import { annotatedSegmentsCached } from "./annotation-cache";
 import { fullViewMessage, mapAgentStatusPill, timelineMessages, type FullViewMode } from "./footer-model";
 import { formatRelativeTime } from "./picker-model";
@@ -102,6 +103,7 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
   playAudio,
   quickReplies,
   fullViewMode,
+  idleTimeoutMs,
 }: {
   agentId: string;
   fromAgentId: string;
@@ -116,6 +118,8 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
   playAudio: PlayAudio;
   quickReplies: readonly string[];
   fullViewMode: FullViewMode;
+  /** Inactivity before the card closes itself; null turns the timer off. */
+  idleTimeoutMs: number | null;
 }) {
   const renderSpeech = useRpc(renderSpeechRpc);
   const sendReplyRpc = useRpc(agentReplyRpc);
@@ -175,6 +179,42 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
   const relative = formatRelativeTime(lastTimestamp, new Date());
   const name = agent.title?.trim() || agent.id;
   const paint = firstPaintView({ entries, loaded, error });
+  const [timer, setTimer] = useState(() => openCardTimer(Date.now()));
+
+  const closeCard = useCallback(
+    (reason: "idle" | "opened-chat" | "replied") => {
+      const at = Date.now();
+      setTimer((current) =>
+        cardTimerEvent(
+          current,
+          reason === "idle"
+            ? { type: "tick", at }
+            : reason === "opened-chat"
+              ? { type: "open-chat", at }
+              : { type: "reply-sent", at },
+          idleTimeoutMs,
+        ),
+      );
+      if (onCollapse) onCollapse(agentId);
+      else setClosed(true);
+    },
+    [agentId, idleTimeoutMs, onCollapse],
+  );
+
+  const touchCard = useCallback(() => {
+    setTimer((current) => cardTimerEvent(current, { type: "interact", at: Date.now() }));
+  }, []);
+
+  useEffect(() => {
+    if (idleTimeoutMs === null || timer.closed) return;
+    const remaining = cardTimerRemainingMs(timer, Date.now(), idleTimeoutMs);
+    if (remaining <= 0) {
+      closeCard("idle");
+      return;
+    }
+    const handle = setTimeout(() => closeCard("idle"), remaining);
+    return () => clearTimeout(handle);
+  }, [timer, idleTimeoutMs, closeCard]);
 
   useEffect(() => {
     if (view.mode === "full") extend(FULL_VIEW_LIMIT);
@@ -186,8 +226,9 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
 
   const openChat = useCallback(() => {
     if (reply?.timestamp) onReplySeen?.(agentId, reply.timestamp);
+    closeCard("opened-chat");
     void openExternalUrl(receiptDeepLink(hostId, agent.id));
-  }, [reply?.timestamp, onReplySeen, hostId, agent.id]);
+  }, [reply?.timestamp, onReplySeen, hostId, agent.id, closeCard]);
 
   const readAloud = useCallback(async () => {
     if (!reply?.text || readState !== "idle") return;
@@ -224,11 +265,12 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
     if (result.ok) {
       setReplyText("");
       setReplyState((current) => replySucceeded(current));
+      closeCard("replied");
     } else {
       setReplyState((current) => replyFailed(current));
       setReplyError(result.error ?? "Reply failed.");
     }
-  }, [replyText, sendReplyRpc, fromAgentId, agent.id]);
+  }, [replyText, sendReplyRpc, fromAgentId, agent.id, closeCard]);
 
   const runMenuAction = useCallback(
     (action: CardMenuActionId) => {
@@ -261,6 +303,7 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
           }
           hitSlop={8}
           onPress={() => {
+            touchCard();
             if (onCollapse) onCollapse(agentId);
             else setClosed((current) => !current);
           }}
@@ -319,7 +362,10 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
               return (
                 <Pressable
                   key={mode}
-                  onPress={() => dispatch({ type: "set-mode", mode })}
+                  onPress={() => {
+                    touchCard();
+                    dispatch({ type: "set-mode", mode });
+                  }}
                   style={{
                     paddingVertical: 3,
                     paddingHorizontal: 9,
@@ -346,11 +392,15 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
             nestedScrollEnabled
             showsVerticalScrollIndicator
             keyboardShouldPersistTaps="handled"
+            onScrollBeginDrag={touchCard}
             style={{ maxHeight: middleHeight }}
             contentContainerStyle={{ flexGrow: 1, gap: 6, paddingBottom: 6 }}
           >
             <Pressable
-              onPress={() => dispatch({ type: "toggle-details" })}
+              onPress={() => {
+                touchCard();
+                dispatch({ type: "toggle-details" });
+              }}
               style={{ gap: 6, flexGrow: 1 }}
             >
               {paint === "error" ? (
@@ -423,7 +473,10 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
               <TextInput
                 ref={replyInput}
                 value={replyText}
-                onChangeText={setReplyText}
+                onChangeText={(text) => {
+                  touchCard();
+                  setReplyText(text);
+                }}
                 onSubmitEditing={() => void sendReply()}
                 editable={replyState !== "sending"}
                 placeholder={`Reply to ${name}`}
@@ -441,11 +494,23 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
               />
               <View style={{ flexDirection: "row", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                 {quickReplies.map((quick) => (
-                  <Pressable key={quick} onPress={() => setReplyText(quick)}>
+                  <Pressable
+                    key={quick}
+                    onPress={() => {
+                      touchCard();
+                      setReplyText(quick);
+                    }}
+                  >
                     <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.caption }}>{quick}</Text>
                   </Pressable>
                 ))}
-                <Pressable disabled={replyState === "sending"} onPress={() => void sendReply()}>
+                <Pressable
+                  disabled={replyState === "sending"}
+                  onPress={() => {
+                    touchCard();
+                    void sendReply();
+                  }}
+                >
                   <Text style={{ color: theme.colors.accent, fontSize: textStyles(theme).sizes.caption, fontWeight: "600" }}>
                     {replyState === "sending" ? "Sending…" : "Send"}
                   </Text>
@@ -461,7 +526,10 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
           {cardMenuItems({ pinned, readLabel: readAloudLabel(readState) }).map((item) => (
             <Pressable
               key={item.id}
-              onPress={() => runMenuAction(item.id)}
+              onPress={() => {
+                touchCard();
+                runMenuAction(item.id);
+              }}
               style={{
                 paddingVertical: 4,
                 paddingHorizontal: 9,
@@ -480,7 +548,10 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
       {closed ? null : (
         <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
           <Pressable
-            onPress={() => setReplyState((current) => pressReply(current))}
+            onPress={() => {
+              touchCard();
+              setReplyState((current) => pressReply(current));
+            }}
             style={{
               flex: 1,
               flexDirection: "row",
@@ -501,7 +572,10 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
           <SquareButton
             icon="MoreHorizontal"
             color={theme.colors.foregroundMuted}
-            onPress={() => dispatch({ type: "toggle-menu" })}
+            onPress={() => {
+              touchCard();
+              dispatch({ type: "toggle-menu" });
+            }}
           />
         </View>
       )}
