@@ -43,6 +43,7 @@ import { setFollowingChipCount } from "./following-presence";
 import { subscribeMultiPickerRequest, takeMultiPickerRequest } from "./multi-picker-request";
 import { setSelectedTarget } from "./target-selection";
 import { prefillDecision } from "./to-pill-model";
+import { textStyles } from "./text-styles";
 
 export function FollowedAgentsFooter({
   agentId,
@@ -219,7 +220,7 @@ export function FollowedAgentsFooter({
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, fontWeight: "600", flex: 1 }}>
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.caption, fontWeight: "600", flex: 1 }}>
           Following
         </Text>
         <View
@@ -248,7 +249,7 @@ export function FollowedAgentsFooter({
                 <Text
                   style={{
                     color: active ? theme.colors.surface0 : theme.colors.foregroundMuted,
-                    fontSize: 10,
+                    fontSize: textStyles(theme).sizes.small,
                     fontWeight: active ? "700" : "500",
                   }}
                 >
@@ -304,7 +305,7 @@ export function FollowedAgentsFooter({
                 size={44}
                 filled={pickerOpen}
               />
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10 }}>Add</Text>
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>Add</Text>
             </Pressable>
           </ScrollView>
           {expandedAgents.map((expandedAgent) => (
@@ -358,7 +359,7 @@ export function FollowedAgentsFooter({
                     backgroundColor: theme.colors.surface2,
                   }}
                 >
-                  <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+                  <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.caption }}>
                     {label}
                   </Text>
                 </Pressable>
@@ -370,7 +371,7 @@ export function FollowedAgentsFooter({
                 <View key={section.workspaceId ?? "unknown"} style={{ gap: 3, marginBottom: 8 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                     <Icon name="Folder" size={12} color={theme.colors.foregroundMuted} />
-                    <Text style={{ color: theme.colors.foreground, fontWeight: "600", fontSize: 12 }}>
+                    <Text style={{ color: theme.colors.foreground, fontWeight: "600", fontSize: textStyles(theme).sizes.body }}>
                       {section.workspaceName}
                     </Text>
                     {section.isCurrent ? (
@@ -382,7 +383,7 @@ export function FollowedAgentsFooter({
                           backgroundColor: theme.colors.surface2,
                         }}
                       >
-                        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 9 }}>
+                        <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.tiny }}>
                           Here
                         </Text>
                       </View>
@@ -422,7 +423,7 @@ export function FollowedAgentsFooter({
                             <Icon name="Check" size={10} color={theme.colors.accentForeground} />
                           ) : null}
                         </View>
-                        <Text style={{ color: theme.colors.foreground, fontSize: 12, flex: 1 }} numberOfLines={1}>
+                        <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body, flex: 1 }} numberOfLines={1}>
                           {entry.name}
                         </Text>
                         <Text
@@ -433,7 +434,7 @@ export function FollowedAgentsFooter({
                                 : status.tone === "active"
                                   ? theme.colors.accent
                                   : theme.colors.foregroundMuted,
-                            fontSize: 11,
+                            fontSize: textStyles(theme).sizes.caption,
                           }}
                         >
                           {status.label}
@@ -514,7 +515,7 @@ export function FollowedAgentsFooter({
                       ? theme.colors.foregroundMuted
                       : theme.colors.accentForeground,
                   fontWeight: "600",
-                  fontSize: 12,
+                  fontSize: textStyles(theme).sizes.body,
                 }}
               >
                 {pickerButtonLabel(selectedAgentIds.length, pickerMessage.trim().length > 0)}
@@ -531,7 +532,7 @@ export function FollowedAgentsFooter({
                         row.label === "Failed"
                           ? theme.colors.statusDanger
                           : theme.colors.foregroundMuted,
-                      fontSize: 11,
+                      fontSize: textStyles(theme).sizes.caption,
                     }}
                   >
                     {pickerAgents.find((entry) => entry.id === row.agentId)?.name ?? row.agentId}:{" "}

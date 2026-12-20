@@ -14,6 +14,7 @@ import {
 } from "./footer-model";
 import { StatusAvatar } from "./status-avatar";
 import { useTimelineTail } from "./use-timeline-tail";
+import { textStyles } from "./text-styles";
 
 function dotTone(tone: ReturnType<typeof chipDotTone>): CardStatusTone {
   if (tone === "attention") return "warning";
@@ -79,7 +80,7 @@ export function FollowedAgentChip({
         numberOfLines={2}
         style={{
           color: open ? theme.colors.foreground : theme.colors.foregroundMuted,
-          fontSize: 10,
+          fontSize: textStyles(theme).sizes.small,
           textAlign: "center",
         }}
       >

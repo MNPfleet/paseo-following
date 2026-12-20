@@ -168,7 +168,9 @@ Speech (piper voice from the installed list, speech speed), Reply (editable
 quick-reply presets), and Data actions with confirmation (clear picker recents,
 last-seen markers, pinned agents, or reset everything). Values live in the
 host-scoped plugin settings document, validated by zod with defaults for missing
-fields.
+fields. The screen uses Paseo's settings components and the shared
+`client/text-styles.ts` tokens; a guard test rejects hardcoded colors and raw
+numeric font sizes in client components.
 
 ## Layout
 
@@ -202,6 +204,7 @@ client/status-avatar.tsx  status dot/avatar shared by card and chip
 client/use-timeline-tail.ts  tail refetch plus timeline subscription lifecycle
 client/settings-screen.tsx  grouped plugin settings and data actions
 client/footer-model.ts  pure followed-set, status, tail, and refetch decisions
+client/text-styles.ts   theme-derived typography tokens used by every component
 client/reply-summary.ts  pure deterministic reply headline/bullet summarizer
 client/read-aloud.ts    pure read-aloud button state machine
 shared/speech.ts        pure speech text/voice/piper-argument helpers

@@ -1,6 +1,7 @@
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { Text, View } from "react-native";
 import type { CardStatusTone } from "./footer-model";
+import { textStyles } from "./text-styles";
 
 export function toneColor(
   tone: CardStatusTone,

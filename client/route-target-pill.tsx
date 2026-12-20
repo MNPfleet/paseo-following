@@ -38,6 +38,7 @@ import {
   suggestedSubtitle,
 } from "./to-pill-model";
 
+import { textStyles } from "./text-styles";
 function toSelected(agent: AliasAgent): SelectedTarget {
   return {
     id: agent.id,
@@ -184,10 +185,10 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
       >
         <StatusDot tone={status.tone} theme={theme} />
         <View style={{ flex: 1 }}>
-          <Text style={{ color: theme.colors.foreground, fontSize: 12 }} numberOfLines={1}>
+          <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body }} numberOfLines={1}>
             {agent.title?.trim() || agent.id}
           </Text>
-          <Text style={[muted, { fontSize: 10 }]} numberOfLines={1}>
+          <Text style={[muted, { fontSize: textStyles(theme).sizes.small }]} numberOfLines={1}>
             {suggestedSubtitle(agent, new Date())}
           </Text>
         </View>
@@ -203,7 +204,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
           Choose agents
         </Text>
         <Pressable accessibilityLabel="Close target picker" hitSlop={8} onPress={close}>
-          <Text style={{ color: theme.colors.foregroundMuted, fontSize: 16 }}>×</Text>
+          <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.title }}>×</Text>
         </Pressable>
       </View>
 
@@ -213,7 +214,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
         <Text style={{ color: theme.colors.statusDanger }}>{error}</Text>
       ) : (
         <>
-          <Text style={[muted, { fontSize: 10, fontWeight: "600" }]}>SUGGESTED</Text>
+          <Text style={[muted, { fontSize: textStyles(theme).sizes.small, fontWeight: "600" }]}>SUGGESTED</Text>
           {suggested.map(suggestedRow)}
 
           <Pressable
@@ -221,10 +222,10 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
             style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 5 }}
           >
             <Icon name="Users" size={12} color={theme.colors.foregroundMuted} />
-            <Text style={{ color: theme.colors.foreground, fontSize: 12, flex: 1 }}>
+            <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body, flex: 1 }}>
               All idle here
             </Text>
-            <Text style={[muted, { fontSize: 10 }]}>
+            <Text style={[muted, { fontSize: textStyles(theme).sizes.small }]}>
               {idleHere.length} agents in {workspaceName}
             </Text>
           </Pressable>
@@ -237,10 +238,10 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
             style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 5 }}
           >
             <Icon name="List" size={12} color={theme.colors.foregroundMuted} />
-            <Text style={{ color: theme.colors.foreground, fontSize: 12, flex: 1 }}>
+            <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body, flex: 1 }}>
               All agents
             </Text>
-            <Text style={[muted, { fontSize: 10 }]}>
+            <Text style={[muted, { fontSize: textStyles(theme).sizes.small }]}>
               {agents.filter((agent) => agent.id !== agentId).length} ›
             </Text>
           </Pressable>
@@ -264,7 +265,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
                 backgroundColor: theme.colors.surface2,
               }}
             >
-              <Text style={{ color: theme.colors.foreground, fontSize: 11 }} numberOfLines={1}>
+              <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.caption }} numberOfLines={1}>
                 {pillLabel(selected)}
               </Text>
             </View>
@@ -294,7 +295,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
             </Pressable>
             {selected.length > 0 ? (
               <Pressable onPress={() => clearSelectedTarget(agentId)}>
-                <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10 }}>Clear</Text>
+                <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>Clear</Text>
               </Pressable>
             ) : null}
           </View>
@@ -335,7 +336,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
                     ? theme.colors.foregroundMuted
                     : theme.colors.accentForeground,
                 fontWeight: "600",
-                fontSize: 12,
+                fontSize: textStyles(theme).sizes.body,
               }}
             >
               Send
@@ -351,7 +352,7 @@ function TargetPicker({ agentId, workspaceId, close, theme }: PluginComposerPill
                       row.label === "Failed"
                         ? theme.colors.statusDanger
                         : theme.colors.foregroundMuted,
-                    fontSize: 10,
+                    fontSize: textStyles(theme).sizes.small,
                   }}
                 >
                   {agents.find((agent) => agent.id === row.agentId)?.title?.trim() ?? row.agentId}:{" "}

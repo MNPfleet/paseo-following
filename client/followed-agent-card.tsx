@@ -36,6 +36,7 @@ import {
   type ReadAloudState,
 } from "./read-aloud";
 import { useTimelineTail } from "./use-timeline-tail";
+import { textStyles } from "./text-styles";
 
 export type PlayAudio = (source: { base64: string; mimeType: string }) => Promise<void>;
 
@@ -254,14 +255,14 @@ export function FollowedAgentCard({
           }}
         >
           <Icon name={pill.icon} size={12} color={pillTint} />
-          <Text style={{ color: pillTint, fontSize: 11, fontWeight: "600" }}>
+          <Text style={{ color: pillTint, fontSize: textStyles(theme).sizes.caption, fontWeight: "600" }}>
             {pill.label}
           </Text>
         </Pressable>
         <Text
           style={{
             color: theme.colors.foregroundMuted,
-            fontSize: 11,
+            fontSize: textStyles(theme).sizes.caption,
             flex: 1,
             textAlign: "right",
           }}
@@ -271,7 +272,7 @@ export function FollowedAgentCard({
       </View>
 
       <Text
-        style={{ color: theme.colors.foreground, fontWeight: "700", fontSize: 14 }}
+        style={{ color: theme.colors.foreground, fontWeight: "700", fontSize: textStyles(theme).sizes.subtitle }}
         numberOfLines={1}
       >
         {name}
@@ -307,7 +308,7 @@ export function FollowedAgentCard({
                   <Text
                     style={{
                       color: active ? theme.colors.surface0 : theme.colors.foregroundMuted,
-                      fontSize: 10,
+                      fontSize: textStyles(theme).sizes.small,
                       fontWeight: active ? "700" : "500",
                     }}
                   >
@@ -328,7 +329,7 @@ export function FollowedAgentCard({
               style={{ gap: 6, flexGrow: 1 }}
             >
               {error ? (
-                <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{error}</Text>
+                <Text style={{ color: theme.colors.statusDanger, fontSize: textStyles(theme).sizes.caption }}>{error}</Text>
               ) : loading && entries.length === 0 ? (
                 <View
                   style={{
@@ -340,7 +341,7 @@ export function FollowedAgentCard({
                 />
               ) : content.showSummary ? (
                 reply ? (
-                  <Text style={{ color: theme.colors.foreground, fontSize: 12 }}>
+                  <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body }}>
                     {annotated.map((segment) => (
                       <Text
                         key={`${segment.start}:${segment.end}`}
@@ -378,7 +379,7 @@ export function FollowedAgentCard({
                 ) : null
               ) : (
                 content.messages.map((message) => (
-                  <Text key={message.id} style={{ color: theme.colors.foreground, fontSize: 12 }}>
+                  <Text key={message.id} style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body }}>
                     <Text style={{ color: theme.colors.foregroundMuted }}>{message.speaker}: </Text>
                     {message.text}
                   </Text>
@@ -386,7 +387,7 @@ export function FollowedAgentCard({
               )}
 
               {readError ? (
-                <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{readError}</Text>
+                <Text style={{ color: theme.colors.statusDanger, fontSize: textStyles(theme).sizes.caption }}>{readError}</Text>
               ) : null}
             </Pressable>
           </ScrollView>
@@ -416,17 +417,17 @@ export function FollowedAgentCard({
               <View style={{ flexDirection: "row", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                 {quickReplies.map((quick) => (
                   <Pressable key={quick} onPress={() => setReplyText(quick)}>
-                    <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>{quick}</Text>
+                    <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.caption }}>{quick}</Text>
                   </Pressable>
                 ))}
                 <Pressable disabled={replyState === "sending"} onPress={() => void sendReply()}>
-                  <Text style={{ color: theme.colors.accent, fontSize: 11, fontWeight: "600" }}>
+                  <Text style={{ color: theme.colors.accent, fontSize: textStyles(theme).sizes.caption, fontWeight: "600" }}>
                     {replyState === "sending" ? "Sending…" : "Send"}
                   </Text>
                 </Pressable>
               </View>
               {replyError ? (
-                <Text style={{ color: theme.colors.statusDanger, fontSize: 11 }}>{replyError}</Text>
+                <Text style={{ color: theme.colors.statusDanger, fontSize: textStyles(theme).sizes.caption }}>{replyError}</Text>
               ) : null}
             </View>
           ) : null}
@@ -444,7 +445,7 @@ export function FollowedAgentCard({
                 borderColor: theme.colors.border,
               }}
             >
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.caption }}>
                 {item.label}
               </Text>
             </Pressable>
@@ -467,7 +468,7 @@ export function FollowedAgentCard({
             }}
           >
             <Icon name="MessageCircle" size={14} color={theme.colors.accentForeground} />
-            <Text style={{ color: theme.colors.accentForeground, fontWeight: "600", fontSize: 12 }}>
+            <Text style={{ color: theme.colors.accentForeground, fontWeight: "600", fontSize: textStyles(theme).sizes.body }}>
               Reply
             </Text>
           </Pressable>

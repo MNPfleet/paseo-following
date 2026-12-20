@@ -28,7 +28,7 @@ export default function contribute(client: PluginClientContext) {
   client.addSettingsScreen({
     id: "settings",
     title: "To Router",
-    icon: "Settings",
+    icon: "SlidersHorizontal",
     Component: SettingsScreen,
   });
   client.addTimelineRenderer({
