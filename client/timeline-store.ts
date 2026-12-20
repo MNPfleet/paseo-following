@@ -25,6 +25,8 @@ export interface TimelineSource {
 export interface TimelineSnapshot {
   entries: ChatTimelineEntry[];
   loading: boolean;
+  /** A read has completed at least once, so an empty list is genuinely empty. */
+  loaded: boolean;
   error: string | null;
   epoch: string | null;
 }
@@ -32,9 +34,24 @@ export interface TimelineSnapshot {
 const EMPTY_SNAPSHOT: TimelineSnapshot = {
   entries: [],
   loading: false,
+  loaded: false,
   error: null,
   epoch: null,
 };
+
+/**
+ * What the card paints on its first frame. Cached entries paint at once; an
+ * empty cache paints the skeleton immediately, before any read has started.
+ */
+export type FirstPaint = "content" | "skeleton" | "empty" | "error";
+
+export function firstPaintView(
+  snapshot: Pick<TimelineSnapshot, "entries" | "loaded" | "error">,
+): FirstPaint {
+  if (snapshot.entries.length > 0) return "content";
+  if (snapshot.error) return "error";
+  return snapshot.loaded ? "empty" : "skeleton";
+}
 
 interface RecordState {
   snapshot: TimelineSnapshot;
@@ -42,7 +59,8 @@ interface RecordState {
   refs: number;
   subscription: TimelineSubscription | null;
   inflight: Promise<void> | null;
-  buffered: TimelineEvent[];
+  /** Events that arrived before the subscription was ready or during a read. */
+  pending: TimelineEvent[];
   ready: boolean;
   limit: number;
 }
@@ -51,6 +69,9 @@ export interface TimelineStoreOptions {
   limit?: number;
   maxAgents?: number;
 }
+
+/** The first read is a short tail; Full extends it lazily. */
+export const INITIAL_TAIL_LIMIT = 20;
 
 function entryKey(entry: ChatTimelineEntry): string {
   const item = entry.item;
@@ -102,7 +123,7 @@ export class TimelineStore {
 
   constructor(source: TimelineSource, options: TimelineStoreOptions = {}) {
     this.source = source;
-    this.limit = options.limit ?? 100;
+    this.limit = options.limit ?? INITIAL_TAIL_LIMIT;
     this.maxAgents = options.maxAgents ?? 20;
   }
 
@@ -115,7 +136,7 @@ export class TimelineStore {
         refs: 0,
         subscription: null,
         inflight: null,
-        buffered: [],
+        pending: [],
         ready: false,
         limit: this.limit,
       };
@@ -144,22 +165,22 @@ export class TimelineStore {
   private start(agentId: string, record: RecordState): void {
     if (record.subscription) return;
     record.ready = false;
-    record.buffered = [];
+    record.pending = [];
     const subscription = this.source.subscribe(agentId, (event) => {
-      if (!record.ready) {
-        record.buffered.push(event);
+      // Replay live events after the snapshot they raced with, in sequence order.
+      if (!record.ready || record.inflight) {
+        record.pending.push(event);
         return;
       }
       this.handleEvent(agentId, record, event);
     });
     record.subscription = subscription;
+    // Start the first read at once: first paint must not wait for the subscription.
+    void this.refetch(agentId, record);
     void subscription.ready
       .then(() => {
         record.ready = true;
-        const buffered = record.buffered;
-        record.buffered = [];
-        for (const event of buffered) this.handleEvent(agentId, record, event);
-        return this.refetch(agentId, record);
+        this.flushPending(agentId, record);
       })
       .catch((error: unknown) => {
         this.emit(record, {
@@ -168,28 +189,51 @@ export class TimelineStore {
       });
   }
 
+  private flushPending(agentId: string, record: RecordState): void {
+    if (!record.ready || record.inflight) return;
+    const pending = record.pending;
+    record.pending = [];
+    for (const event of pending) this.handleEvent(agentId, record, event);
+  }
+
+  /** Widen this agent's read window once (Full view), never polling. */
+  extend(agentId: string, limit: number): void {
+    const record = this.record(agentId);
+    if (limit <= record.limit) return;
+    record.limit = limit;
+    if (record.subscription) void this.refetch(agentId, record);
+  }
+
   private refetch(agentId: string, record: RecordState): Promise<void> {
     if (record.inflight) return record.inflight;
     this.emit(record, { loading: record.snapshot.entries.length === 0 });
-    record.inflight = this.source
+    const epoch = record.snapshot.epoch;
+    const promise = this.source
       .refetch(agentId, record.limit)
       .then((entries) => {
+        if (record.inflight === promise) record.inflight = null;
+        if (record.snapshot.epoch !== epoch) {
+          this.flushPending(agentId, record);
+          return;
+        }
         this.emit(record, {
           entries: dedupe(entries),
           loading: false,
+          loaded: true,
           error: null,
         });
+        this.flushPending(agentId, record);
       })
       .catch((error: unknown) => {
+        if (record.inflight === promise) record.inflight = null;
         this.emit(record, {
           loading: false,
           error: error instanceof Error ? error.message : "Could not read the timeline.",
         });
-      })
-      .finally(() => {
-        record.inflight = null;
+        this.flushPending(agentId, record);
       });
-    return record.inflight;
+    record.inflight = promise;
+    return promise;
   }
 
   private handleEvent(agentId: string, record: RecordState, event: TimelineEvent): void {

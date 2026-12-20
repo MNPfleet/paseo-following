@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatTimelineEntry } from "./footer-model";
-import { TimelineStore, type TimelineEvent, type TimelineSource } from "./timeline-store";
+import { TimelineStore, firstPaintView, type TimelineEvent, type TimelineSource } from "./timeline-store";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -17,11 +17,13 @@ function fakeSource(initial: ChatTimelineEntry[] = []) {
   const server = [...initial];
   const handlers = new Map<string, Array<(event: TimelineEvent) => void>>();
   const reads: string[] = [];
+  const readLimits: number[] = [];
   let subscriptions = 0;
   const source: TimelineSource = {
-    refetch: async (agentId) => {
+    refetch: async (agentId, limit) => {
       reads.push(agentId);
-      return server.filter((_entry, index) => index < 100);
+      readLimits.push(limit);
+      return server.slice(-limit);
     },
     subscribe: (agentId, onEvent) => {
       subscriptions += 1;
@@ -41,6 +43,7 @@ function fakeSource(initial: ChatTimelineEntry[] = []) {
     source,
     server,
     reads,
+    readLimits,
     get subscriptions() {
       return subscriptions;
     },
@@ -50,8 +53,7 @@ function fakeSource(initial: ChatTimelineEntry[] = []) {
   };
 }
 
-test("one read and one subscription per agent regardless of subscribers", async () => {
-  const fake = fakeSource([entry(1, "hello")]);
+test("one read and one subscription per agent regardless of subscribers", async () => {  const fake = fakeSource([entry(1, "hello")]);
   const store = new TimelineStore(fake.source);
   const un1 = store.subscribe("a1", () => {});
   const un2 = store.subscribe("a1", () => {});
@@ -148,5 +150,52 @@ test("getSnapshot keeps the same reference until something changes", async () =>
   const after = store.getSnapshot("a1");
   assert.notEqual(after, before);
   assert.equal(store.getSnapshot("a1"), after);
+  un();
+});
+
+test("first paint: cached content wins, an empty cache is a skeleton at once", () => {
+  assert.equal(firstPaintView({ entries: [entry(1, "hi")], loaded: false, error: null }), "content");
+  assert.equal(firstPaintView({ entries: [], loaded: false, error: null }), "skeleton");
+  assert.equal(firstPaintView({ entries: [], loaded: true, error: null }), "empty");
+  assert.equal(firstPaintView({ entries: [], loaded: false, error: "offline" }), "error");
+});
+
+test("the first read starts without awaiting the subscription", async () => {
+  let resolveReady!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    resolveReady = resolve;
+  });
+  const reads: string[] = [];
+  const source: TimelineSource = {
+    refetch: async (agentId) => {
+      reads.push(agentId);
+      return [entry(1, "hello")];
+    },
+    subscribe: () => ({ ready, release: () => {} }),
+  };
+  const store = new TimelineStore(source);
+  const un = store.subscribe("a1", () => {});
+  await flush();
+  assert.deepEqual(reads, ["a1"]);
+  assert.equal(store.getSnapshot("a1").entries[0].item?.text, "hello");
+  resolveReady();
+  await flush();
+  un();
+});
+
+test("extend widens the short first read once", async () => {
+  const server = Array.from({ length: 30 }, (_value, index) => entry(index + 1, `m${index + 1}`));
+  const fake = fakeSource(server);
+  const store = new TimelineStore(fake.source);
+  const un = store.subscribe("a1", () => {});
+  await flush();
+  assert.equal(store.getSnapshot("a1").entries.length, 20);
+  store.extend("a1", 100);
+  await flush();
+  assert.equal(store.getSnapshot("a1").entries.length, 30);
+  assert.deepEqual(fake.readLimits, [20, 100]);
+  store.extend("a1", 50);
+  await flush();
+  assert.deepEqual(fake.readLimits, [20, 100]);
   un();
 });

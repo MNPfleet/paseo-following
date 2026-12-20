@@ -35,9 +35,13 @@ import {
   type ReadAloudState,
 } from "./read-aloud";
 import { useTimelineTail } from "./use-timeline-tail";
+import { firstPaintView } from "./timeline-store";
 import { textStyles } from "./text-styles";
 
 export type PlayAudio = (source: { base64: string; mimeType: string }) => Promise<void>;
+
+/** Full extends the short first read so the captain's boundary is in view. */
+const FULL_VIEW_LIMIT = 100;
 
 function pillColor(
   tone: AgentPillTone,
@@ -123,7 +127,7 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
   const [replyText, setReplyText] = useState("");
   const [replyError, setReplyError] = useState<string | null>(null);
   const replyInput = useRef<React.ComponentRef<typeof TextInput> | null>(null);
-  const { entries, error, loading } = useTimelineTail(agentId);
+  const { entries, error, loaded, extend } = useTimelineTail(agentId);
   const liveStatus = useAgent(agentId, (snapshot) => snapshot.status);
   const liveAttention = useAgent(agentId, (snapshot) => snapshot.requiresAttention);
   const liveTitle = useAgent(agentId, (snapshot) => snapshot.title);
@@ -170,6 +174,11 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
   const lastTimestamp = entries[entries.length - 1]?.timestamp ?? lastActivityAt ?? null;
   const relative = formatRelativeTime(lastTimestamp, new Date());
   const name = agent.title?.trim() || agent.id;
+  const paint = firstPaintView({ entries, loaded, error });
+
+  useEffect(() => {
+    if (view.mode === "full") extend(FULL_VIEW_LIMIT);
+  }, [view.mode, extend]);
 
   useEffect(() => {
     if (replyRowVisible(replyState)) replyInput.current?.focus();
@@ -344,9 +353,9 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
               onPress={() => dispatch({ type: "toggle-details" })}
               style={{ gap: 6, flexGrow: 1 }}
             >
-              {error ? (
+              {paint === "error" ? (
                 <Text style={{ color: theme.colors.statusDanger, fontSize: textStyles(theme).sizes.caption }}>{error}</Text>
-              ) : loading && entries.length === 0 ? (
+              ) : paint === "skeleton" ? (
                 <View
                   style={{
                     height: 48,
@@ -355,7 +364,7 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
                     opacity: 0.6,
                   }}
                 />
-              ) : content.showSummary ? (
+              ) : paint === "empty" ? null : content.showSummary ? (
                 reply ? (
                   <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body }}>
                     {streaming ? reply.text : annotated.map((segment) => (
