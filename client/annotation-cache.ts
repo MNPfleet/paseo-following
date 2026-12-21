@@ -5,10 +5,12 @@ import {
   type AnnotatedSegment,
   type AnnotationSpan,
 } from "./annotate-message";
+import { buildSkimMessage, type SkimMessage } from "./skim-message";
 
 const MAX_CACHE_ENTRIES = 200;
 const spans = new Map<string, AnnotationSpan[]>();
 const segments = new Map<string, AnnotatedSegment[]>();
+const skim = new Map<string, SkimMessage>();
 
 export function contentHash(text: string): string {
   let hash = 2166136261;
@@ -76,4 +78,19 @@ export function segmentCacheSize(): number {
 export function clearAnnotationCache(): void {
   spans.clear();
   segments.clear();
+  skim.clear();
+}
+
+/** Structure-first Skim, cached by message id and content hash with the same LRU. */
+export function skimMessageCached(messageId: string, text: string): SkimMessage {
+  const key = annotationCacheKey(messageId, text);
+  const hit = get(skim, key);
+  if (hit) return hit;
+  const result = buildSkimMessage(text);
+  set(skim, key, result);
+  return result;
+}
+
+export function skimCacheSize(): number {
+  return skim.size;
 }

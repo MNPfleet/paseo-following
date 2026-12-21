@@ -8,6 +8,7 @@ import {
   clearAnnotationCache,
   contentHash,
   segmentCacheSize,
+  skimMessageCached,
 } from "./annotation-cache";
 
 test("the cache key depends on message id and content", () => {
@@ -41,4 +42,12 @@ test("rendered segments are cached too and both caches are LRU-bounded", () => {
     annotateCached(`bulk-${index}`, `Important message ${index}.`);
   }
   assert.ok(annotationCacheSize() <= 200);
+});
+
+test("Skim structure+attention is cached by message id and content", () => {
+  clearAnnotationCache();
+  const first = skimMessageCached("m1", "# Heading\nCritical risk.");
+  const second = skimMessageCached("m1", "# Heading\nCritical risk.");
+  assert.equal(first, second);
+  assert.notEqual(first, skimMessageCached("m1", "# Heading\nCritical risk!"));
 });

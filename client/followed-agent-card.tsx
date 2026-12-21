@@ -25,7 +25,7 @@ import {
   type CardMenuActionId,
 } from "./card-view";
 import { cardTimerEvent, cardTimerRemainingMs, openCardTimer } from "./card-timer";
-import { annotatedSegmentsCached } from "./annotation-cache";
+import { skimMessageCached } from "./annotation-cache";
 import { fullViewMessage, mapAgentStatusPill, timelineMessages, type FullViewMode } from "./footer-model";
 import { formatRelativeTime } from "./picker-model";
 import {
@@ -170,8 +170,8 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
     [cardMessages],
   );
   const streaming = liveStatus === "running";
-  const annotated = useMemo(
-    () => (reply && !streaming ? annotatedSegmentsCached(reply.id, reply.text) : []),
+  const skim = useMemo(
+    () => (reply && !streaming ? skimMessageCached(reply.id, reply.text) : null),
     [reply?.id, reply?.text, streaming],
   );
   const lastTimestamp = entries[entries.length - 1]?.timestamp ?? lastActivityAt ?? null;
@@ -416,40 +416,50 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
               ) : paint === "empty" ? null : content.showSummary ? (
                 reply ? (
                   <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.body }}>
-                    {streaming ? reply.text : annotated.map((segment) => (
-                      <Text
-                        key={`${segment.start}:${segment.end}`}
-                        style={
-                          segment.type === "key_point"
-                            ? {
-                                color: theme.colors.foreground,
-                                fontWeight: "700",
-                                textDecorationLine: "underline",
-                                textDecorationColor: theme.colors.statusDanger,
-                              }
-                            : segment.type === "decision"
-                              ? {
-                                  backgroundColor: theme.colors.accent,
-                                  color: theme.colors.accentForeground,
-                                  fontWeight: "600",
-                                }
-                              : segment.type === "question"
+                    {streaming
+                      ? reply.text
+                      : skim?.segments.map((segment) => (
+                          <Text
+                            key={`${segment.start}:${segment.end}`}
+                            style={
+                              segment.attention === "key_point"
                                 ? {
-                                    backgroundColor: theme.colors.statusWarning,
-                                    color: theme.colors.surface0,
-                                    fontWeight: "600",
+                                    color: theme.colors.foreground,
+                                    fontWeight: "700",
+                                    textDecorationLine: "underline",
+                                    textDecorationColor: theme.colors.statusDanger,
                                   }
-                                : {
-                                    color: segment.dimmed
-                                      ? theme.colors.foregroundMuted
-                                      : theme.colors.foreground,
-                                    opacity: segment.dimmed ? 0.75 : 1,
-                                  }
-                        }
-                      >
-                        {segment.text}
-                      </Text>
-                    ))}
+                                : segment.attention === "decision"
+                                  ? {
+                                      backgroundColor: theme.colors.accent,
+                                      color: theme.colors.accentForeground,
+                                      fontWeight: "600",
+                                    }
+                                  : segment.attention === "question"
+                                    ? {
+                                        backgroundColor: theme.colors.statusWarning,
+                                        color: theme.colors.surface0,
+                                        fontWeight: "600",
+                                      }
+                                    : {
+                                        color: segment.dimmed
+                                          ? theme.colors.foregroundMuted
+                                          : theme.colors.foreground,
+                                        opacity: segment.dimmed ? 0.8 : 1,
+                                        fontWeight:
+                                          segment.structure === "heading"
+                                            ? "700"
+                                            : segment.structure === "bullet" || segment.bold
+                                              ? "600"
+                                              : "400",
+                                        fontFamily:
+                                          segment.structure === "code" ? "monospace" : undefined,
+                                      }
+                            }
+                          >
+                            {segment.text}
+                          </Text>
+                        ))}
                   </Text>
                 ) : null
               ) : (

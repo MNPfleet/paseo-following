@@ -11,9 +11,9 @@ export interface AnnotationSpan {
 }
 
 const PRIORITY: Record<AnnotationType, number> = {
-  decision: 3,
-  question: 2,
-  key_point: 1,
+  key_point: 3,
+  decision: 2,
+  question: 1,
 };
 
 const QUESTION_ASKS = ["want me to", "should i", "shall i"];
@@ -29,6 +29,10 @@ const DECISION_TRIGGERS = [
 ];
 const KEY_TRIGGERS = [
   "fail",
+  "exception",
+  "missing",
+  "timeout",
+  "unreachable",
   "critical",
   "blocked",
   "error",
@@ -42,7 +46,7 @@ const KEY_TRIGGERS = [
 ];
 
 const MAX_SPANS = 3;
-const MAX_SPAN_CHARS = 80;
+const MAX_SPAN_CHARS = 60;
 
 interface Range {
   start: number;
@@ -127,15 +131,14 @@ function findPhrase(text: string, phrases: readonly string[]): number {
   return best;
 }
 
-function triggerFor(type: AnnotationType, sentence: string, first: boolean): number {
+function triggerFor(type: AnnotationType, sentence: string): number {
   if (type === "decision") return findPhrase(sentence, DECISION_TRIGGERS);
   if (type === "question") {
     const question = sentence.lastIndexOf("?");
     if (question >= 0) return question;
     return findPhrase(sentence, QUESTION_ASKS);
   }
-  const key = findPhrase(sentence, KEY_TRIGGERS);
-  return key >= 0 ? key : first ? 0 : -1;
+  return findPhrase(sentence, KEY_TRIGGERS);
 }
 
 function clampSpan(text: string, clause: Range, trigger: number): Range {
@@ -173,7 +176,11 @@ function valid(text: string, span: AnnotationSpan): boolean {
  * stands out.
  */
 export function annotateMessage(raw: string): AnnotationSpan[] {
-  const text = normalizeAnnotationText(raw);
+  return annotatePlainText(normalizeAnnotationText(raw));
+}
+
+/** Attention spans over already-normalized plain text (offsets are exact). */
+export function annotatePlainText(text: string): AnnotationSpan[] {
   if (!text.trim()) return [];
   const candidates: AnnotationSpan[] = [];
 
@@ -181,14 +188,13 @@ export function annotateMessage(raw: string): AnnotationSpan[] {
     sentenceRanges(text, line).forEach((sentence, index) => {
       const value = text.slice(sentence.start, sentence.end);
       if (!value.trim()) return;
-      const first = index === 0 && line.start === 0;
       const types: AnnotationType[] = [];
       if (containsAny(value, DECISION_TRIGGERS)) types.push("decision");
       if (value.trimEnd().endsWith("?") || containsAny(value, QUESTION_ASKS)) types.push("question");
-      if (first || containsAny(value, KEY_TRIGGERS)) types.push("key_point");
+      if (containsAny(value, KEY_TRIGGERS)) types.push("key_point");
 
       for (const type of types) {
-        const trigger = triggerFor(type, value, first);
+        const trigger = triggerFor(type, value);
         if (trigger < 0) continue;
         const absoluteTrigger = sentence.start + trigger;
         const clause =
@@ -202,7 +208,7 @@ export function annotateMessage(raw: string): AnnotationSpan[] {
           start: range.start,
           end: range.end,
           text: text.slice(range.start, range.end),
-          importance: type === "decision" ? 1 : type === "question" ? 0.9 : first ? 0.7 : 0.8,
+          importance: type === "decision" ? 1 : type === "question" ? 0.9 : 0.8,
         });
       }
     });

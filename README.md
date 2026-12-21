@@ -93,10 +93,11 @@ Interactive agent chats get one compact, read-only footer item:
 - **Each card** has a header status pill (live `useAgent` state: Working / Idle /
   Needs attention / Error / Unreachable) that toggles the card, a right-aligned
   relative time, the agent name, and in **Skim** the latest reply itself with
-  deterministic local semantic highlights over normalized plain text
-  (red-underlined key points, accent decisions, amber questions, dimmed pure
-  context). Spans are clause-level, never cross a line, cap at three, and are
-  cached by message id + content, or in **Full** exactly one
+  structure-first local Skim over normalized plain text: headings, bullet leads,
+  bold and code stay full strength, plain prose is lightly dimmed, and
+  clause-level attention spans add red-underlined issues, accent decisions, and
+  amber questions. Spans never cross a line, cap at three, and are cached by
+  message id + content, or in **Full** exactly one
   complete message: the last agent reply after your most recent message
   ("reply to my last message", the default) or the newest agent reply
   ("latest"), scrollable with no other entries. The timeline does not label who
