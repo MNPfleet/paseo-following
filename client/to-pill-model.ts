@@ -122,3 +122,20 @@ export function toPopoverModel(input: {
     selectionLabel: pillLabel(names),
   };
 }
+
+export interface SelectedAgentChip {
+  id: string;
+  name: string;
+  initial: string;
+}
+
+/** The compact strip above the message field: one removable chip per selection. */
+export function selectedAgentChips(
+  agents: readonly AliasAgent[],
+  selectedIds: readonly string[],
+): SelectedAgentChip[] {
+  return selectedIds.map((id) => {
+    const name = agents.find((agent) => agent.id === id)?.title?.trim() || id;
+    return { id, name, initial: (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "?").toUpperCase() };
+  });
+}

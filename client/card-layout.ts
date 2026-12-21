@@ -36,3 +36,10 @@ export function middleMaxHeight(
 export function footerMaxHeight(): number {
   return FOOTER_MAX_HEIGHT;
 }
+
+/** Quick-pick list height: content-sized, clamped to the sheet's 80% budget. */
+export function quickPickListMaxHeight(screenHeight: number, itemCount: number): number {
+  const content = Math.max(1, itemCount) * 44;
+  const available = Math.floor(screenHeight * 0.8) - 180;
+  return Math.max(88, Math.min(content, available));
+}

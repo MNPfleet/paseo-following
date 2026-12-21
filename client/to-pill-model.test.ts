@@ -10,6 +10,7 @@ import {
 import {
   idleAgentsInWorkspace,
   pillLabel,
+  selectedAgentChips,
   prefillDecision,
   shouldShowToPill,
   suggestedAgents,
@@ -132,4 +133,15 @@ test("quick picker model composes suggestions, selection, idle-here, counts, lab
     { agentId: "a1", label: "Queued", error: null },
   ]);
   assert.deepEqual(quickSelection([{ workspaceId: "w1", workspaceName: "Alpha", isCurrent: true, agents: [{ id: "a1", name: "Alpha", status: "idle", workspaceId: "w1", workspaceName: "Alpha", unreachable: false }] }], "idle-here"), ["a1"]);
+});
+
+test("the selected-agent strip maps ids to initials and names", () => {
+  const agents = [
+    agent({ id: "a1", title: "Ellis" }),
+    agent({ id: "a2", title: "Builder" }),
+  ];
+  assert.deepEqual(selectedAgentChips(agents, ["a2", "missing"]), [
+    { id: "a2", name: "Builder", initial: "B" },
+    { id: "missing", name: "missing", initial: "M" },
+  ]);
 });

@@ -3,7 +3,7 @@ import { useAgent, useComposers, usePaseo, useRpc, useSettings } from "@getpaseo
 import { settingsRpc } from "@getpaseo/plugin";
 import { Icon, Modal, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import { agentReplyRpc } from "../shared/contracts";
 import {
@@ -30,7 +30,7 @@ import {
   tierControlOptions,
   visibleFollowingAgents,
 } from "./footer-model";
-import { footerMaxHeight } from "./card-layout";
+import { footerMaxHeight, quickPickListMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
 import { FollowedAgentChip } from "./followed-agent-chip";
 import {
@@ -51,7 +51,12 @@ import { followingRowLayout, pressTierPill } from "./following-tier-control";
 import { shouldMountSheet, sheetTitle, type SheetMode } from "./sheet-state";
 import { subscribeMultiPickerRequest, takeMultiPickerRequest } from "./multi-picker-request";
 import { setSelectedTarget } from "./target-selection";
-import { prefillDecision, suggestedSubtitle, toPopoverModel } from "./to-pill-model";
+import {
+  prefillDecision,
+  selectedAgentChips,
+  suggestedSubtitle,
+  toPopoverModel,
+} from "./to-pill-model";
 import { textStyles } from "./text-styles";
 
 export function FollowedAgentsFooter({
@@ -61,6 +66,7 @@ export function FollowedAgentsFooter({
   playAudio,
 }: PluginChatFooterItemProps & { playAudio: PlayAudio }) {
   const paseo = usePaseo();
+  const { height: screenHeight } = useWindowDimensions();
   const currentAgent = useAgent(agentId, (snapshot) => ({
     background: snapshot.background,
     workspaceId: snapshot.workspaceId,
@@ -148,6 +154,11 @@ export function FollowedAgentsFooter({
   const quickWorkspaceName =
     agents.find((agent) => agent.workspaceId === workspaceKey)?.workspaceName ??
     "Unnamed workspace";
+  const quickListMax = quickPickListMaxHeight(
+    screenHeight,
+    quickModel.suggested.length + 2,
+  );
+  const quickStrip = selectedAgentChips(agents, quickSelectedIds);
 
   const composers = useComposers({ agentId });
   const composer = composers[0] ?? null;
@@ -530,11 +541,11 @@ export function FollowedAgentsFooter({
         onOpenChange={(open) => setSheetMode(open ? (sheetMode ?? "quick") : null)}
         title={sheetTitle(sheetMode)}
       >
-        <Modal.Content scrollable={false}>
+        <Modal.Content scrollable={sheetMode === "full"}>
           {sheetMode === "quick" ? (
-            <View style={{ flex: 1, minHeight: 0, gap: 8 }}>
+            <View style={{ gap: 8 }}>
               <Text style={textStyles(theme).sectionTitle}>SUGGESTED</Text>
-              <ScrollView style={{ flex: 1, minHeight: 0 }}>
+              <ScrollView style={{ maxHeight: quickListMax }}>
               {quickModel.suggested.map((entry) => {
                 const active = quickSelectedIds.includes(entry.id);
                 const status = mapAgentStatus(entry);
@@ -581,6 +592,34 @@ export function FollowedAgentsFooter({
               </Pressable>
 
               </ScrollView>
+
+              {quickStrip.length > 0 ? (
+                <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                  {quickStrip.map((chip) => (
+                    <Pressable
+                      key={chip.id}
+                      onPress={() =>
+                        setQuickSelectedIds((current) => toggleSelection(current, chip.id))
+                      }
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 3,
+                        paddingVertical: 3,
+                        paddingHorizontal: 7,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                        backgroundColor: theme.colors.surface2,
+                      }}
+                    >
+                      <Text style={{ color: theme.colors.foreground, fontSize: textStyles(theme).sizes.small }}>
+                        {chip.initial} {chip.name} ×
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
 
               <TextInput
                 value={quickMessage}
