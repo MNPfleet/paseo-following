@@ -19,11 +19,6 @@ export function cardHeightFor(
     : SKIM_CARD_HEIGHT;
 }
 
-/** Header, title, pill row and bottom row stay fixed; the middle scrolls. */
-export function fixedChromeHeight(): number {
-  return FIXED_CHROME_HEIGHT;
-}
-
 export function middleMaxHeight(
   cardHeight: number,
   replyOpen = false,

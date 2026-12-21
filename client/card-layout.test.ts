@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   cardHeightFor,
-  fixedChromeHeight,
   footerMaxHeight,
   middleMaxHeight,
   SKIM_CARD_HEIGHT,
@@ -24,7 +23,6 @@ test("two Full cards share the footer budget", () => {
   const fullTwo = cardHeightFor(2, "full");
   assert.equal(fullTwo, Math.floor((footerMaxHeight() - 80) / 2));
   assert.ok(fullTwo * 2 <= footerMaxHeight());
-  assert.ok(fixedChromeHeight() > 0);
   assert.ok(middleMaxHeight(fullTwo) >= 48);
 });
 

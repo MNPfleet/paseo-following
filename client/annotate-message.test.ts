@@ -59,3 +59,9 @@ test("a merge never pushes a span past the length cap", () => {
   assert.ok(spans.length >= 2);
   for (const span of spans) assert.ok(span.text.length <= 60);
 });
+
+test("a sentence starting with should stays a question", () => {
+  const [span] = annotatePlainText("Should I do it?");
+  assert.ok(span);
+  assert.equal(span.type, "question");
+});

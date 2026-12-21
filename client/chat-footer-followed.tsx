@@ -36,6 +36,7 @@ import {
 import { footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
 import { CardErrorBoundary } from "./card-error-boundary";
+import { CardFallback } from "./card-fallback";
 import { FollowedAgentChip } from "./followed-agent-chip";
 import { FollowingHealthLine, FollowingTierControl } from "./following-header-line";
 import {
@@ -774,12 +775,16 @@ export function FollowedAgentsFooter({
         <CardErrorBoundary
           key={expandedAgentId}
           agentId={expandedAgentId}
-          agentName={
-            agents.find((entry) => entry.id === expandedAgentId)?.title?.trim() ||
-            expandedAgentId
+          fallback={
+            <CardFallback
+              agentName={
+                agents.find((entry) => entry.id === expandedAgentId)?.title?.trim() ||
+                expandedAgentId
+              }
+              theme={theme}
+              onClose={() => closeCard(expandedAgentId)}
+            />
           }
-          theme={theme}
-          onClose={() => closeCard(expandedAgentId)}
         >
             <FollowedAgentCard
               agentId={expandedAgentId}

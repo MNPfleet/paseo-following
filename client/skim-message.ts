@@ -1,5 +1,5 @@
 import type { AnnotationSpan, AnnotationType } from "./annotate-message";
-import { annotatePlainText } from "./annotate-message";
+import { annotatePlainText, lineRanges } from "./annotate-message";
 
 export type StructureKind = "heading" | "bullet" | "bold" | "code" | "prose";
 
@@ -109,18 +109,6 @@ export function normalizeWithStructure(raw: string): {
   };
 }
 
-function lineRanges(text: string): Array<{ start: number; end: number }> {
-  const ranges: Array<{ start: number; end: number }> = [];
-  let start = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    if (text[index] === "\n") {
-      ranges.push({ start, end: index });
-      start = index + 1;
-    }
-  }
-  ranges.push({ start, end: text.length });
-  return ranges;
-}
 
 function kindAt(structure: readonly StructureSpan[], index: number): StructureKind {
   let kind: StructureKind = "prose";

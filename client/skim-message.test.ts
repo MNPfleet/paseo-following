@@ -28,7 +28,7 @@ test("every segment and attention span has valid offsets into the displayed text
 });
 
 test("attention is found in unflagged risk, decision, and question prose", () => {
-  const skim = buildSkimMessage("The build might fail.\nWe should retry.\nWant me to?");
+  const skim = buildSkimMessage("The build might fail.\nWe will retry.\nWant me to?");
   const types = new Set(skim.attention.map((span) => span.type));
   assert.equal(types.has("key_point"), true);
   assert.equal(types.has("decision"), true);
@@ -59,7 +59,7 @@ test("attention spans merge when adjacent, respect priority, and cap at three", 
   assert.equal(priority[0].type, "decision");
 
   const capped = buildSkimMessage(
-    "A critical failure.\nWe should retry.\nWant me to?\nAnother risk.",
+    "A critical failure.\nWe will retry.\nWant me to?\nAnother risk.",
   ).attention;
   assert.ok(capped.length <= 3);
 });

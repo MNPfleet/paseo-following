@@ -17,7 +17,6 @@ const PRIORITY: Record<AnnotationType, number> = {
 const QUESTION_ASKS = ["want me to", "should i", "shall i"];
 const DECISION_TRIGGERS = [
   "recommend",
-  "should",
   "will",
   "decided",
   "choose instead",
@@ -46,7 +45,7 @@ const KEY_TRIGGERS = [
 const MAX_SPANS = 3;
 const MAX_SPAN_CHARS = 60;
 
-interface Range {
+export interface Range {
   start: number;
   end: number;
 }
@@ -58,7 +57,7 @@ function trimRange(text: string, range: Range): Range {
   return { start, end };
 }
 
-function lineRanges(text: string): Range[] {
+export function lineRanges(text: string): Range[] {
   const ranges: Range[] = [];
   let start = 0;
   for (let index = 0; index < text.length; index += 1) {
