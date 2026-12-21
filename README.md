@@ -124,7 +124,11 @@ Interactive agent chats get one compact, read-only footer item:
   fragments, and an LRU
   drops idle agents. `subscription_restored` and `replacement` refetch a small
   recent page; `rewind` is applied locally. Subscriptions are released when the
-  last subscriber unmounts. There is no polling and no server hook.
+  last subscriber unmounts. The first read is a short projected tail (10
+  entries); Full extends it through the same store, and mounting the footer
+  prefetches each followed agent once (a no-op when warm). The optional timeline
+  debug setting logs per-agent read counts, entry counts, and durations. There is
+  no polling and no server hook.
 - **Following row style:** Compact (default) is a 52px row of avatar rings with
   initials and status dots, a dashed `+` chip, and an eye/tier pill on the right
   that expands the whole row into the Detailed layout (labelled chips plus the

@@ -35,6 +35,7 @@ import {
   readAloudLoaded,
   type ReadAloudState,
 } from "./read-aloud";
+import { tailLimitForMode } from "./timeline-store";
 import { useTimelineTail } from "./use-timeline-tail";
 import { firstPaintView } from "./timeline-store";
 import { textStyles } from "./text-styles";

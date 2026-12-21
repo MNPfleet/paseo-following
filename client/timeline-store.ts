@@ -63,6 +63,32 @@ interface RecordState {
   pending: TimelineEvent[];
   ready: boolean;
   limit: number;
+  readLimit: number;
+  metrics: TimelineReadMetrics;
+}
+
+export interface TimelineReadMetrics {
+  refetchCount: number;
+  lastEntryCount: number;
+  lastReadDurationMs: number;
+}
+
+const EMPTY_METRICS: TimelineReadMetrics = {
+  refetchCount: 0,
+  lastEntryCount: 0,
+  lastReadDurationMs: 0,
+};
+
+export function nextReadMetrics(
+  previous: TimelineReadMetrics,
+  durationMs: number,
+  entryCount: number,
+): TimelineReadMetrics {
+  return {
+    refetchCount: previous.refetchCount + 1,
+    lastEntryCount: entryCount,
+    lastReadDurationMs: Math.max(0, Math.round(durationMs)),
+  };
 }
 
 export interface TimelineStoreOptions {
@@ -71,7 +97,12 @@ export interface TimelineStoreOptions {
 }
 
 /** The first read is a short tail; Full extends it lazily. */
-export const INITIAL_TAIL_LIMIT = 20;
+export const INITIAL_TAIL_LIMIT = 10;
+export const FULL_TAIL_LIMIT = 100;
+
+export function tailLimitForMode(mode: "skim" | "full"): number | null {
+  return mode === "full" ? FULL_TAIL_LIMIT : null;
+}
 
 function entryKey(entry: ChatTimelineEntry): string {
   const item = entry.item;
@@ -120,11 +151,22 @@ export class TimelineStore {
   private readonly source: TimelineSource;
   private readonly limit: number;
   private readonly maxAgents: number;
+  private debug = false;
 
   constructor(source: TimelineSource, options: TimelineStoreOptions = {}) {
     this.source = source;
     this.limit = options.limit ?? INITIAL_TAIL_LIMIT;
     this.maxAgents = options.maxAgents ?? 20;
+  }
+
+  setDebug(enabled: boolean): void {
+    this.debug = enabled;
+  }
+
+  /** Counters are visible only while debug metrics are enabled. */
+  metrics(agentId: string): TimelineReadMetrics | null {
+    if (!this.debug) return null;
+    return this.records.get(agentId)?.metrics ?? EMPTY_METRICS;
   }
 
   private record(agentId: string): RecordState {
@@ -139,6 +181,8 @@ export class TimelineStore {
         pending: [],
         ready: false,
         limit: this.limit,
+        readLimit: 0,
+        metrics: EMPTY_METRICS,
       };
       this.records.set(agentId, record);
     }
@@ -201,36 +245,63 @@ export class TimelineStore {
     const record = this.record(agentId);
     if (limit <= record.limit) return;
     record.limit = limit;
-    if (record.subscription) void this.refetch(agentId, record);
+    // If a short read is in flight, its finally block starts the wider one.
+    if (record.subscription && !record.inflight) void this.refetch(agentId, record);
+  }
+
+  /** Warm an agent without a visible card; a no-op when its store is warm. */
+  prefetch(agentId: string): () => void {
+    const existing = this.records.get(agentId);
+    if (existing?.snapshot.loaded) return () => {};
+    return this.subscribe(agentId, () => {});
   }
 
   private refetch(agentId: string, record: RecordState): Promise<void> {
     if (record.inflight) return record.inflight;
     this.emit(record, { loading: record.snapshot.entries.length === 0 });
     const epoch = record.snapshot.epoch;
+    const readLimit = record.limit;
+    const startedAt = Date.now();
     const promise = this.source
-      .refetch(agentId, record.limit)
+      .refetch(agentId, readLimit)
       .then((entries) => {
-        if (record.inflight === promise) record.inflight = null;
-        if (record.snapshot.epoch !== epoch) {
-          this.flushPending(agentId, record);
-          return;
+        record.readLimit = readLimit;
+        record.metrics = nextReadMetrics(
+          record.metrics,
+          Date.now() - startedAt,
+          entries.length,
+        );
+        if (this.debug) {
+          console.debug(
+            `[to-router] timeline ${agentId} read #${record.metrics.refetchCount}: ${entries.length} entries in ${record.metrics.lastReadDurationMs}ms`,
+          );
         }
+        if (record.snapshot.epoch !== epoch) return;
         this.emit(record, {
           entries: dedupe(entries),
           loading: false,
           loaded: true,
           error: null,
         });
-        this.flushPending(agentId, record);
       })
       .catch((error: unknown) => {
-        if (record.inflight === promise) record.inflight = null;
+        record.readLimit = readLimit;
+        record.metrics = nextReadMetrics(
+          record.metrics,
+          Date.now() - startedAt,
+          record.snapshot.entries.length,
+        );
         this.emit(record, {
           loading: false,
           error: error instanceof Error ? error.message : "Could not read the timeline.",
         });
+      })
+      .finally(() => {
+        if (record.inflight === promise) record.inflight = null;
         this.flushPending(agentId, record);
+        if (record.subscription && record.limit > record.readLimit) {
+          void this.refetch(agentId, record);
+        }
       });
     record.inflight = promise;
     return promise;

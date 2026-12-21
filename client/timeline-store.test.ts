@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChatTimelineEntry } from "./footer-model";
-import { TimelineStore, firstPaintView, type TimelineEvent, type TimelineSource } from "./timeline-store";
+import {
+  firstPaintView,
+  nextReadMetrics,
+  tailLimitForMode,
+  TimelineStore,
+  type TimelineEvent,
+  type TimelineSource,
+} from "./timeline-store";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -189,13 +196,58 @@ test("extend widens the short first read once", async () => {
   const store = new TimelineStore(fake.source);
   const un = store.subscribe("a1", () => {});
   await flush();
-  assert.equal(store.getSnapshot("a1").entries.length, 20);
+  assert.equal(store.getSnapshot("a1").entries.length, 10);
   store.extend("a1", 100);
   await flush();
   assert.equal(store.getSnapshot("a1").entries.length, 30);
-  assert.deepEqual(fake.readLimits, [20, 100]);
+  assert.deepEqual(fake.readLimits, [10, 100]);
   store.extend("a1", 50);
   await flush();
-  assert.deepEqual(fake.readLimits, [20, 100]);
+  assert.deepEqual(fake.readLimits, [10, 100]);
+  un();
+});
+
+test("read metrics count reads and keep the last size and duration", () => {
+  const first = nextReadMetrics({ refetchCount: 0, lastEntryCount: 0, lastReadDurationMs: 0 }, 12.6, 5);
+  assert.deepEqual(first, { refetchCount: 1, lastEntryCount: 5, lastReadDurationMs: 13 });
+  assert.deepEqual(nextReadMetrics(first, 4, 3), {
+    refetchCount: 2,
+    lastEntryCount: 3,
+    lastReadDurationMs: 4,
+  });
+});
+
+test("Skim reads the short tail; Full asks for the larger tail", () => {
+  assert.equal(tailLimitForMode("skim"), null);
+  assert.equal(tailLimitForMode("full"), 100);
+});
+
+test("prefetch is one read per agent and a no-op once warm", async () => {
+  const fake = fakeSource([entry(1, "hello")]);
+  const store = new TimelineStore(fake.source);
+  const first = store.prefetch("a1");
+  const second = store.prefetch("a1");
+  await flush();
+  assert.equal(fake.reads.filter((id) => id === "a1").length, 1);
+  assert.equal(fake.subscriptions, 1);
+  first();
+  second();
+
+  const readsBefore = fake.reads.length;
+  const third = store.prefetch("a1");
+  await flush();
+  assert.equal(fake.reads.length, readsBefore);
+  third();
+});
+
+test("metrics are hidden until debug is enabled", async () => {
+  const fake = fakeSource([entry(1, "hello")]);
+  const store = new TimelineStore(fake.source);
+  const un = store.subscribe("a1", () => {});
+  await flush();
+  assert.equal(store.metrics("a1"), null);
+  store.setDebug(true);
+  assert.equal(store.metrics("a1")?.refetchCount, 1);
+  assert.equal(store.metrics("a1")?.lastEntryCount, 1);
   un();
 });

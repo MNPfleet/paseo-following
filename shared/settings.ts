@@ -47,6 +47,8 @@ export const PickerSettingsSchema = z.object({
   suggestedAgentCount: z.number().int().min(1).max(5).default(3),
   /** Include background/helper agents when listing agents. */
   includeBackgroundAgents: z.boolean().default(true),
+  /** Log per-agent timeline read counters to the console. */
+  timelineDebugMetrics: z.boolean().default(false),
   /** Piper phoneme length: >1 is slower, <1 is faster. */
   speechLengthScale: z.number().min(0.5).max(2).default(1),
   /** Chips shown above the instant-reply input. */

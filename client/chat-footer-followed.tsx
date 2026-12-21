@@ -56,6 +56,7 @@ import {
   suggestedSubtitle,
 } from "./to-pill-model";
 import { formatRelativeTime } from "./picker-model";
+import { getTimelineStore, type PaseoTimelineApi } from "./timeline-store";
 import {
   followingSegmentModel,
   shouldShowHealthLine,
@@ -109,7 +110,6 @@ export function FollowedAgentsFooter({
       })
       .catch(() => setAgents([]));
   }, [paseo, includeBackground]);
-
   const workspaceKey = currentAgent?.workspaceId ?? agentId;
   const tier = settings.status === "ready" ? followingTierFor(settings.values, workspaceKey) : "here";
   const fullViewMode =
@@ -142,6 +142,24 @@ export function FollowedAgentsFooter({
     () => visibleFollowingAgents(tierAgents, expandedAgentIds, openAgentChipStyle),
     [tierAgents, expandedAgentIds, openAgentChipStyle],
   );
+  const followingAgentsKey = followingAgents.map((agent) => agent.id).join(",");
+  const debugMetrics =
+    settings.status === "ready" ? settings.values.timelineDebugMetrics : false;
+
+  useEffect(() => {
+    const store = getTimelineStore(paseo as unknown as PaseoTimelineApi);
+    store.setDebug(debugMetrics);
+  }, [paseo, debugMetrics]);
+
+  useEffect(() => {
+    const store = getTimelineStore(paseo as unknown as PaseoTimelineApi);
+    const ids = followingAgentsKey ? followingAgentsKey.split(",") : [];
+    const releases = ids.map((id) => store.prefetch(id));
+    return () => {
+      for (const release of releases) release();
+    };
+  }, [paseo, followingAgentsKey]);
+
   const compactWindow = useMemo(() => compactChipWindow(followingAgents, 6), [followingAgents]);
   const followingRowStyle =
     settings.status === "ready" ? settings.values.followingRowStyle : "compact";
