@@ -1,11 +1,12 @@
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
-import { useAgent, useComposers, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
+import { openExternalUrl, useAgent, useComposers, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { settingsRpc } from "@getpaseo/plugin";
 import { Icon, Modal, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { toAliasAgents, type AliasAgent } from "../shared/resolve";
 import { agentReplyRpc } from "../shared/contracts";
+import { receiptDeepLink } from "../shared/receipt";
 import {
   CARD_IDLE_TIMEOUT_MS,
   followingTierFor,
@@ -48,6 +49,7 @@ import {
   toggleWorkspaceSelection,
 } from "./send-sheet-model";
 import { followingRowLayout } from "./following-tier-control";
+import { agentTapReducer, INITIAL_AGENT_TAP, type AgentTapAction } from "./agent-tap";
 import { SEND_SHEET_TITLE, shouldMountSheet } from "./sheet-state";
 import { setSelectedTarget } from "./target-selection";
 import {
@@ -380,6 +382,78 @@ export function FollowedAgentsFooter({
     [expandedAgentIds, updateExpanded],
   );
 
+  const agentTapState = useRef(INITIAL_AGENT_TAP);
+  const agentTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suppressTapUntil = useRef(0);
+
+  const runAgentTapActions = useCallback(
+    (actions: readonly AgentTapAction[]) => {
+      for (const action of actions) {
+        if (action.kind === "open-card") openChip(action.agentId);
+        else if (action.kind === "open-session") {
+          void openExternalUrl(receiptDeepLink(host.id, action.agentId));
+        } else addChip(action.agentId);
+      }
+    },
+    [openChip, addChip, host.id],
+  );
+
+  const handleAgentTap = useCallback(
+    (targetId: string) => {
+      if (Date.now() < suppressTapUntil.current) return;
+      const result = agentTapReducer(agentTapState.current, {
+        type: "tap",
+        agentId: targetId,
+        at: Date.now(),
+      });
+      agentTapState.current = result.state;
+      if (agentTapTimer.current) {
+        clearTimeout(agentTapTimer.current);
+        agentTapTimer.current = null;
+      }
+      runAgentTapActions(result.actions);
+      if (result.state.pendingAt !== null) {
+        agentTapTimer.current = setTimeout(
+          () => {
+            const elapsed = agentTapReducer(agentTapState.current, {
+              type: "window-elapsed",
+              at: Date.now(),
+            });
+            agentTapState.current = elapsed.state;
+            runAgentTapActions(elapsed.actions);
+            agentTapTimer.current = null;
+          },
+          Math.max(0, DOUBLE_TAP_WINDOW_MS - (Date.now() - result.state.pendingAt)),
+        );
+      }
+    },
+    [runAgentTapActions],
+  );
+
+  const handleAgentLongPress = useCallback(
+    (targetId: string) => {
+      suppressTapUntil.current = Date.now() + 500;
+      if (agentTapTimer.current) {
+        clearTimeout(agentTapTimer.current);
+        agentTapTimer.current = null;
+      }
+      const result = agentTapReducer(agentTapState.current, {
+        type: "long-press",
+        agentId: targetId,
+      });
+      agentTapState.current = result.state;
+      runAgentTapActions(result.actions);
+    },
+    [runAgentTapActions],
+  );
+
+  useEffect(
+    () => () => {
+      if (agentTapTimer.current) clearTimeout(agentTapTimer.current);
+    },
+    [],
+  );
+
   const handleAddTap = useCallback(() => {
     const pinned = pinnedAgentIds.includes(agentId);
     const result = addTapReducer(addTap, { type: "tap", at: Date.now(), pinned });
@@ -455,8 +529,8 @@ export function FollowedAgentsFooter({
                   open={expandedAgentIds.includes(agent.id)}
                   lastSeen={lastSeenByAgent[agent.id] ?? null}
                   theme={theme}
-                  onPress={openChip}
-                  onLongPress={addChip}
+                  onPress={handleAgentTap}
+                  onLongPress={handleAgentLongPress}
                   onSeen={markSeen}
                   compact
                 />
@@ -523,7 +597,8 @@ export function FollowedAgentsFooter({
             {ultraSegments.map((segment) => (
               <Pressable
                 key={segment.agentId}
-                onPress={() => openChip(segment.agentId)}
+                onPress={() => handleAgentTap(segment.agentId)}
+                onLongPress={() => handleAgentLongPress(segment.agentId)}
                 style={{
                   flex: 1,
                   height: 10,
@@ -556,7 +631,8 @@ export function FollowedAgentsFooter({
               {liveWindow.visible.map((entry, index) => (
                 <Pressable
                   key={entry.id}
-                  onPress={() => openChip(entry.id)}
+                  onPress={() => handleAgentTap(entry.id)}
+                  onLongPress={() => handleAgentLongPress(entry.id)}
                   style={{ marginLeft: index === 0 ? 0 : -8, zIndex: 10 - index }}
                 >
                   <StatusAvatar
@@ -629,8 +705,8 @@ export function FollowedAgentsFooter({
                     open={expandedAgentIds.includes(entry.id)}
                     lastSeen={lastSeenByAgent[entry.id] ?? null}
                     theme={theme}
-                    onPress={openChip}
-                    onLongPress={addChip}
+                    onPress={handleAgentTap}
+                    onLongPress={handleAgentLongPress}
                     onSeen={markSeen}
                   />
                 ))}
@@ -660,8 +736,8 @@ export function FollowedAgentsFooter({
                 open={expandedAgentIds.includes(agent.id)}
                 lastSeen={lastSeenByAgent[agent.id] ?? null}
                 theme={theme}
-                onPress={openChip}
-                onLongPress={addChip}
+                onPress={handleAgentTap}
+                onLongPress={handleAgentLongPress}
                 onSeen={markSeen}
               />
             ))}
