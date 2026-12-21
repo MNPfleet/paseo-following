@@ -1,10 +1,6 @@
-export type SheetMode = "quick" | "full" | null;
+export const SEND_SHEET_TITLE = "Send to";
 
 /** The sheet layer must not exist at all when it is closed. */
-export function shouldMountSheet(mode: SheetMode): boolean {
-  return mode !== null;
-}
-
-export function sheetTitle(mode: SheetMode): string {
-  return mode === "full" ? "All agents" : "Quick pick";
+export function shouldMountSheet(open: boolean): boolean {
+  return open;
 }

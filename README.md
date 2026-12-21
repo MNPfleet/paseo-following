@@ -154,19 +154,17 @@ Interactive agent chats get one compact, read-only footer item:
 - **Bounded cards:** card height is capped, the message tail scrolls inside it,
   long text wraps, and the last known content or a skeleton stays in place while
   a tail loads so the composer is not pushed off screen with two cards open.
-- **Add agent** (the `+` chip) opens the quick picker: up to the configured
-  number of suggested agents (current workspace, idle, then recent), an
-  **All idle here** row with the workspace count, and **All agents (N) ›** to
-  open the full multi-select sheet. Rows are multi-select with checkmarks. A
-  Message field turns the primary action into **Send to N agents**; with no
-  message it reads **Add N agents** and only follows/pins. Sends go to each
-  selected agent separately through the queued path, with per-agent
-  queued/failed results. The picker closes from its `×`, a tap outside, Escape,
-  or the `+` chip again. Quick pick sizes to its content up to about 80% of the
-  screen; a long list scrolls, selected agents show as removable chips above the
-  message field, and the message plus primary action stay at the bottom. The All
-  agents sheet fills its height with a scrolling list, and empty workspace groups
-  are omitted.
+- **Add agent** (the `+` chip) opens one **Send to** sheet: a search field, live
+  **All idle · N** and **Unreachable · N** filters, a Suggested section, and
+  collapsible workspace groups. Workspace headers have a select-all checkbox,
+  folder icon, name, Here badge, busy count, and chevron; agent rows have a
+  checkbox, title, This chat badge for the current agent, and a status dot with
+  Busy/Idle/Unreachable text. Unreachable and current-agent rows are disabled.
+  A Message field and the primary action sit at the bottom: **Select agents**
+  with nothing selected, otherwise **Send to N agents** with a message or
+  **Add N agents** without one. Sends go to each selected agent separately
+  through the queued path with per-agent results. The sheet closes from its `×`,
+  a tap outside, Escape, or the `+` chip again.
 - **Strictly read-only:** the cards never send to or append into any agent's
   timeline. Pin/unpin only changes plugin settings.
 - **Read aloud:** a card's speaker control renders its summary with local piper
