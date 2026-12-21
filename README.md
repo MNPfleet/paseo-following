@@ -25,7 +25,15 @@ Several ideas can run in parallel. Each agent keeps its own workspace and contex
 
 ## Screenshots
 
-![Agent card](assets/interface-card.png)
+![Recreated Following row and agent card](assets/ui-preview.png)
+
+Regenerate the preview with the installed Chromium/Chrome binary:
+
+```bash
+chromium --headless=new --no-sandbox --disable-gpu --hide-scrollbars \
+  --force-device-scale-factor=2 --window-size=540,350 \
+  --screenshot=assets/ui-preview.png "file://$PWD/assets/ui-preview.html"
+```
 
 ## Quick start
 

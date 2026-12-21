@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paseo Following UI preview</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0d10;
+        --surface: #15181e;
+        --surface2: #1d212a;
+        --border: #2b303b;
+        --fg: #e6e8eb;
+        --muted: #8a919e;
+        --accent: #6ea8fe;
+        --success: #34d399;
+        --warning: #f5b942;
+        --danger: #f87171;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        padding: 18px;
+      }
+      .footer { display: flex; flex-direction: column; gap: 10px; }
+      .header-row { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+      .health { display: flex; align-items: center; gap: 9px; flex: 1; color: var(--muted); font-size: 11px; }
+      .health span { display: inline-flex; align-items: center; gap: 4px; }
+      .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+      .segmented { display: flex; padding: 2px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface2); }
+      .segmented b { padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 500; color: var(--muted); }
+      .segmented b.active { background: var(--fg); color: var(--bg); font-weight: 700; }
+      .chips { display: flex; align-items: flex-start; gap: 8px; overflow: hidden; }
+      .chip { width: 60px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+      .avatar-wrap { position: relative; width: 44px; height: 44px; }
+      .avatar {
+        width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+        background: var(--surface2); border: 2px solid var(--border);
+        font-size: 12px; font-weight: 800; letter-spacing: .3px;
+      }
+      .avatar.filled { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+      .avatar-ring-working { border-color: var(--accent); }
+      .avatar-ring-warning { border-color: var(--warning); }
+      .avatar-ring-error { border-color: var(--danger); }
+      .avatar-ring-closed { border-color: var(--muted); border-style: dashed; }
+      .status-dot { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--surface); }
+      .chip-label { font-size: 9px; color: var(--muted); text-align: center; line-height: 1.2; max-width: 62px; }
+      .add-chip {
+        width: 44px; height: 44px; border-radius: 50%; border: 1px dashed var(--border);
+        display: grid; place-items: center; color: var(--muted); font-size: 18px;
+      }
+      .card {
+        border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+        padding: 10px; display: flex; flex-direction: column; gap: 8px;
+      }
+      .card-head { display: flex; align-items: center; gap: 8px; }
+      .status-pill {
+        display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 999px;
+        border: 1px solid var(--success); background: var(--surface2); color: var(--success);
+        font-size: 11px; font-weight: 700;
+      }
+      .time { margin-left: auto; color: var(--muted); font-size: 10px; }
+      .card-title { font-size: 14px; font-weight: 800; }
+      .card-body { border: 1px solid var(--border); border-radius: 8px; padding: 9px; background: #12151b; }
+      .summary { font-size: 12px; line-height: 1.55; color: var(--muted); }
+      .summary .strong { color: var(--fg); font-weight: 600; }
+      .key-point { color: var(--fg); font-weight: 700; text-decoration: underline; text-decoration-color: var(--danger); text-decoration-thickness: 2px; }
+      .decision { background: var(--accent); color: #07111f; padding: 1px 2px; border-radius: 3px; font-weight: 700; }
+      .question { background: var(--warning); color: #231a02; padding: 1px 2px; border-radius: 3px; font-weight: 700; }
+      .actions { display: flex; align-items: center; gap: 6px; }
+      .primary {
+        flex: 1; height: 34px; border-radius: 8px; background: var(--accent); color: #07111f;
+        display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 800;
+      }
+      .square {
+        width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border);
+        display: grid; place-items: center; color: var(--muted); font-size: 14px;
+      }
+      .caption { color: var(--muted); font-size: 10px; margin-top: 2px; }
+    </style>
+  </head>
+  <body>
+    <div class="footer">
+      <div class="header-row">
+        <div class="health">
+          <span><i class="dot" style="background: var(--success)"></i>2 idle</span>
+          <span><i class="dot" style="background: var(--accent)"></i>1 busy</span>
+          <span><i class="dot" style="background: var(--danger)"></i>2</span>
+        </div>
+        <div class="segmented"><b class="active">Here</b><b>Main</b><b>Everywhere</b></div>
+      </div>
+
+      <div class="chips">
+        <div class="chip">
+          <div class="avatar-wrap">
+            <div class="avatar filled">R</div>
+            <i class="status-dot" style="background: var(--success)"></i>
+          </div>
+          <div class="chip-label">Router</div>
+        </div>
+        <div class="chip">
+          <div class="avatar-wrap">
+            <div class="avatar avatar-ring-working">D</div>
+            <i class="status-dot" style="background: var(--accent)"></i>
+          </div>
+          <div class="chip-label">Docs</div>
+        </div>
+        <div class="chip">
+          <div class="avatar-wrap">
+            <div class="avatar avatar-ring-warning">A</div>
+            <i class="status-dot" style="background: var(--warning)"></i>
+          </div>
+          <div class="chip-label">API</div>
+        </div>
+        <div class="chip">
+          <div class="avatar-wrap">
+            <div class="avatar avatar-ring-error">O</div>
+            <i class="status-dot" style="background: var(--danger)"></i>
+          </div>
+          <div class="chip-label">Ops</div>
+        </div>
+        <div class="chip">
+          <div class="avatar-wrap">
+            <div class="avatar avatar-ring-closed">C</div>
+            <i class="status-dot" style="background: var(--muted)"></i>
+          </div>
+          <div class="chip-label">Copy</div>
+        </div>
+        <div class="add-chip">+</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="status-pill">✓ Idle</div>
+          <div class="time">1m ago</div>
+        </div>
+        <div class="card-title">Router</div>
+        <div class="card-body">
+          <div class="summary">
+            The retry path is ready for review.
+            <span class="key-point">Critical: token refresh can fail under load.</span>
+            <span class="decision">I recommend we ship the guarded retry.</span>
+            <span class="question">Want me to add the timeout test?</span>
+            The queue stays isolated per agent.
+          </div>
+        </div>
+        <div class="actions">
+          <div class="primary">Reply</div>
+          <div class="square">◌</div>
+          <div class="square">···</div>
+        </div>
+        <div class="caption">Invented preview data · no real agents or messages</div>
+      </div>
+    </div>
+  </body>
+</html>
