@@ -105,6 +105,8 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
               options={[
                 { value: "compact", label: "Compact" },
                 { value: "detailed", label: "Detailed" },
+                { value: "ultra", label: "Ultra compression" },
+                { value: "live", label: "Live activity" },
               ]}
               onValueChange={(followingRowStyle) => patch({ followingRowStyle })}
             />

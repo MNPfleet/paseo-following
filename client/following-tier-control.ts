@@ -6,9 +6,11 @@ export function pressTierPill(expanded: boolean): boolean {
 }
 
 /** The persisted setting is the default; expansion only overrides it for this view. */
+export type FollowingRowStyle = "compact" | "detailed" | "ultra" | "live";
+
 export function followingRowLayout(
-  setting: "compact" | "detailed",
+  setting: FollowingRowStyle,
   expanded: boolean,
-): "compact" | "detailed" {
+): FollowingRowStyle {
   return expanded ? "detailed" : setting;
 }

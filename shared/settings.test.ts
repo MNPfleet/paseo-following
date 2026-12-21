@@ -144,13 +144,15 @@ test("the Following control is ordered Here, Main, Everywhere", () => {
   assert.deepEqual([...FOLLOWING_TIERS], ["here", "main", "everywhere"]);
 });
 
-test("Following row style defaults to Compact and round-trips Detailed", () => {
+test("Following row style defaults to Compact and round-trips all four styles", () => {
   assert.equal(PickerSettingsSchema.parse({}).followingRowStyle, "compact");
-  assert.equal(
-    PickerSettingsSchema.parse(JSON.parse(JSON.stringify({ followingRowStyle: "detailed" })))
-      .followingRowStyle,
-    "detailed",
-  );
+  for (const style of ["compact", "detailed", "ultra", "live"] as const) {
+    assert.equal(
+      PickerSettingsSchema.parse(JSON.parse(JSON.stringify({ followingRowStyle: style })))
+        .followingRowStyle,
+      style,
+    );
+  }
 });
 
 test("open agent chip defaults to Hidden and round-trips Filled", () => {

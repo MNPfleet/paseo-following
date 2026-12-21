@@ -20,6 +20,8 @@ import {
   withPinned,
 } from "../shared/settings";
 import {
+  agentInitials,
+  cardToneForRing,
   closeExpandedCard,
   compactChipWindow,
   filterFollowedByTier,
@@ -38,7 +40,7 @@ import {
   toggleSelection,
   type BroadcastResultRow,
 } from "./multi-picker-model";
-import { StatusAvatar, StatusDot } from "./status-avatar";
+import { StatusAvatar, StatusDot, toneColor } from "./status-avatar";
 import { setFollowingChipCount } from "./following-presence";
 import {
   buildSendSheetModel,
@@ -53,6 +55,11 @@ import {
   suggestedSubtitle,
 } from "./to-pill-model";
 import { formatRelativeTime } from "./picker-model";
+import {
+  followingSegmentModel,
+  liveActivityLine,
+  liveAvatarWindow,
+} from "./following-row-model";
 import { textStyles } from "./text-styles";
 
 export function FollowedAgentsFooter({
@@ -84,6 +91,7 @@ export function FollowedAgentsFooter({
   const sendToAgent = useRpc(agentReplyRpc);
   const [expandedAgentIds, setExpandedAgentIds] = useState<string[]>([]);
   const [compactExpanded, setCompactExpanded] = useState(false);
+  const [liveExpanded, setLiveExpanded] = useState(false);
 
   useEffect(() => {
     void Promise.all([
@@ -134,6 +142,7 @@ export function FollowedAgentsFooter({
   const compactWindow = useMemo(() => compactChipWindow(followingAgents, 6), [followingAgents]);
   const followingRowStyle =
     settings.status === "ready" ? settings.values.followingRowStyle : "compact";
+  const followingLayout = followingRowLayout(followingRowStyle, compactExpanded);
   const suggestedCount =
     settings.status === "ready" ? settings.values.suggestedAgentCount : 3;
   const sendModel = useMemo(
@@ -295,7 +304,7 @@ export function FollowedAgentsFooter({
         overflow: "hidden",
       }}
     >
-      {followingRowLayout(followingRowStyle, compactExpanded) === "compact" ? (
+      {followingLayout === "compact" ? (
         <>
           <View style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 6 }}>
             <ScrollView
@@ -377,6 +386,139 @@ export function FollowedAgentsFooter({
             </Pressable>
           </View>
         </>
+      ) : followingLayout === "ultra" ? (
+        <View style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={{ flex: 1, flexDirection: "row", gap: 2 }}>
+            {followingSegmentModel(followingAgents).segments.map((segment) => (
+              <Pressable
+                key={segment.agentId}
+                onPress={() => openChip(segment.agentId)}
+                style={{
+                  flex: 1,
+                  height: 10,
+                  borderRadius: 999,
+                  backgroundColor: toneColor(cardToneForRing(segment.tone), theme.colors),
+                }}
+              />
+            ))}
+          </View>
+          <Pressable
+            accessibilityLabel="Add agents"
+            onPress={() => setSheetOpen(true)}
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text style={{ color: theme.colors.foregroundMuted }}>+</Text>
+          </Pressable>
+        </View>
+      ) : followingLayout === "live" ? (
+        <View style={{ minHeight: 52, gap: 4 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              {liveAvatarWindow(followingAgents).visible.map((entry, index) => (
+                <Pressable
+                  key={entry.id}
+                  onPress={() => openChip(entry.id)}
+                  style={{ marginLeft: index === 0 ? 0 : -8, zIndex: 10 - index }}
+                >
+                  <StatusAvatar
+                    tone={mapAgentStatus(entry).tone}
+                    theme={theme}
+                    label={agentInitials(entry.title?.trim() || entry.id).slice(0, 1)}
+                    size={26}
+                  />
+                </Pressable>
+              ))}
+              {liveAvatarWindow(followingAgents).overflow > 0 ? (
+                <View
+                  style={{
+                    marginLeft: -8,
+                    width: 26,
+                    height: 26,
+                    borderRadius: 13,
+                    backgroundColor: theme.colors.surface2,
+                    borderWidth: 1,
+                    borderColor: theme.colors.border,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.tiny }}>
+                    +{liveAvatarWindow(followingAgents).overflow}
+                  </Text>
+                </View>
+              ) : null}
+              <Pressable
+                accessibilityLabel="Add agents"
+                onPress={() => setSheetOpen(true)}
+                style={{
+                  marginLeft: 4,
+                  width: 26,
+                  height: 26,
+                  borderRadius: 13,
+                  borderWidth: 1,
+                  borderStyle: "dashed",
+                  borderColor: theme.colors.border,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text style={{ color: theme.colors.foregroundMuted }}>+</Text>
+              </Pressable>
+            </View>
+            <Pressable
+              onPress={() => setLiveExpanded((current) => !current)}
+              style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4 }}
+            >
+              <StatusDot
+                tone={
+                  liveActivityLine(followingAgents, new Date()).agentId
+                    ? mapAgentStatus(
+                        followingAgents.find(
+                          (entry) =>
+                            entry.id === liveActivityLine(followingAgents, new Date()).agentId,
+                        ) ?? followingAgents[0],
+                      ).tone
+                    : "muted"
+                }
+                theme={theme}
+              />
+              <Text
+                numberOfLines={1}
+                style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.caption, flex: 1 }}
+              >
+                {liveActivityLine(followingAgents, new Date()).text}
+              </Text>
+            </Pressable>
+          </View>
+          {liveExpanded ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
+              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                {followingAgents.map((entry) => (
+                  <FollowedAgentChip
+                    key={entry.id}
+                    agent={entry}
+                    currentWorkspaceId={workspaceKey}
+                    tier={tier}
+                    open={expandedAgentIds.includes(entry.id)}
+                    lastSeen={lastSeenByAgent[entry.id] ?? null}
+                    theme={theme}
+                    onPress={openChip}
+                    onLongPress={addChip}
+                    onSeen={markSeen}
+                  />
+                ))}
+              </View>
+            </ScrollView>
+          ) : null}
+        </View>
       ) : (
         <>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
