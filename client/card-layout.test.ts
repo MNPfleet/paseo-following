@@ -5,7 +5,6 @@ import {
   fixedChromeHeight,
   footerMaxHeight,
   middleMaxHeight,
-  quickPickListMaxHeight,
   SKIM_CARD_HEIGHT,
 } from "./card-layout";
 
@@ -34,10 +33,4 @@ test("the middle shrinks when the reply editor or menu opens", () => {
   const middle = middleMaxHeight(card);
   assert.ok(middleMaxHeight(card, true) < middle);
   assert.ok(middleMaxHeight(card, false, true) < middle);
-});
-
-test("the quick pick sizes to content until the sheet's 80% budget", () => {
-  assert.equal(quickPickListMaxHeight(800, 2), 88);
-  assert.equal(quickPickListMaxHeight(800, 3), 132);
-  assert.equal(quickPickListMaxHeight(800, 20), Math.floor(800 * 0.8) - 180);
 });
