@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AliasAgent } from "../shared/resolve";
 import { openAgentIdsFor, PickerSettingsSchema, withOpenAgentIds } from "../shared/settings";
 import { agent } from "../test/agents";
 import {
@@ -10,7 +9,6 @@ import {
   filterFollowedByTier,
   fullViewMessage,
   closeExpandedCard,
-  footerPickerOptions,
   hasUnreadReply,
   latestAgentReplyTimestamp,
   longPressChip,
@@ -23,10 +21,7 @@ import {
   mapAgentStatusPill,
   pressChip,
   resolveFollowedAgents,
-  tailMessages,
   type FooterToggleState,
-  timelineEntryFromEvent,
-  timelineEventAction,
 } from "./footer-model";
 
 
@@ -60,22 +55,6 @@ test("followed agents are pins plus children, deduplicated and capped", () => {
   assert.deepEqual(missing.followed.map((entry) => entry.id), ["a2", "a1"]);
 });
 
-test("the footer picker reuses the picker model and hides followed agents", () => {
-  const agents = [
-    agent("a1", { title: "Ellis", workspaceId: "w1", workspaceName: "Alpha" }),
-    agent("a2", { title: "Ellis Helper", workspaceId: "w2", workspaceName: "Beta" }),
-    agent("a3", { title: "Builder", workspaceId: "w1", workspaceName: "Alpha" }),
-  ];
-  assert.deepEqual(
-    footerPickerOptions(agents, "", ["a1"], "w1").map((group) => group.primary.id),
-    ["a3", "a2"],
-  );
-  assert.deepEqual(
-    footerPickerOptions(agents, "ellis", [], "w1").map((group) => group.primary.id),
-    ["a1", "a2"],
-  );
-});
-
 test("live agent status maps to running, finished, or needs attention", () => {
   assert.deepEqual(mapAgentStatus({ status: "running" }), { label: "Running", tone: "active" });
   assert.deepEqual(mapAgentStatus({ status: "idle" }), { label: "Idle", tone: "success" });
@@ -85,34 +64,6 @@ test("live agent status maps to running, finished, or needs attention", () => {
   });
   assert.equal(mapAgentStatus({ status: "closed" }).label, "Unreachable");
   assert.equal(mapAgentStatus(null).label, "Unknown");
-});
-
-test("tail formatting keeps only the last messages, oldest first", () => {
-  const entries = [
-    { timestamp: "2026-01-01T00:00:01.000Z", item: { type: "user_message", text: "one" } },
-    { timestamp: "2026-01-01T00:00:02.000Z", item: { type: "assistant_message", text: "two" } },
-    { timestamp: "2026-01-01T00:00:03.000Z", item: { type: "assistant_message", text: "three" } },
-  ];
-  assert.deepEqual(tailMessages(entries, 2, "Ellis").map((message) => message.text), ["two", "three"]);
-  assert.deepEqual(tailMessages(entries, 0), []);
-});
-
-test("reconnect and replacement events refetch; ordinary timeline events append", () => {
-  assert.equal(timelineEventAction({ event: { type: "subscription_restored" } }), "refetch");
-  assert.equal(timelineEventAction({ event: { type: "replacement" } }), "refetch");
-  assert.equal(timelineEventAction({ event: { type: "rewind" } }), "refetch");
-  assert.equal(timelineEventAction({ event: { type: "timeline" } }), "append");
-  assert.equal(timelineEventAction({ event: { type: "error" } }), "ignore");
-
-  const entry = timelineEntryFromEvent(
-    { event: { type: "timeline", item: { type: "assistant_message", text: "live" } } },
-    "2026-01-01T00:00:00.000Z",
-  );
-  assert.deepEqual(entry, {
-    timestamp: "2026-01-01T00:00:00.000Z",
-    item: { type: "assistant_message", text: "live" },
-  });
-  assert.equal(timelineEntryFromEvent({ event: { type: "replacement" } }, "now"), null);
 });
 
 test("unread replies are detected from timeline items and last-seen markers", () => {
@@ -181,9 +132,8 @@ test("the current agent never follows itself, even when pinned or listed as a ch
 });
 
 test("system lines are labelled System, not the agent", () => {
-  const messages = tailMessages(
+  const messages = timelineMessages(
     [{ timestamp: "2026-01-01T00:00:00.000Z", item: { type: "error", message: "boom" } }],
-    2,
     "Ellis",
   );
   assert.equal(messages[0].speaker, "System");

@@ -5,9 +5,7 @@ import {
   FOLLOWING_TIERS,
   followingTierFor,
   parseQuickReplies,
-  isPinned,
   lastPickedFor,
-  lastSeenReplyFor,
   openAgentIdsFor,
   PickerSettingsSchema,
   withFollowingTier,
@@ -34,22 +32,20 @@ test("recents persist per workspace and leave other workspaces alone", () => {
 
 test("pinned agents persist without disturbing picker recents", () => {
   const base = withLastPicked(PickerSettingsSchema.parse({}), "w1", "a1");
-  assert.equal(isPinned(base, "a2"), false);
   const pinned = withPinned(base, "a2", true);
-  assert.equal(isPinned(pinned, "a2"), true);
+  assert.deepEqual(pinned.pinnedAgentIds, ["a2"]);
   assert.equal(lastPickedFor(pinned, "w1"), "a1");
   const again = withPinned(pinned, "a2", true);
   assert.deepEqual(again.pinnedAgentIds, ["a2"]);
   const unpinned = withPinned(again, "a2", false);
-  assert.equal(isPinned(unpinned, "a2"), false);
+  assert.deepEqual(unpinned.pinnedAgentIds, []);
 });
 
 test("last-seen reply markers persist per agent", () => {
   const empty = PickerSettingsSchema.parse({});
-  assert.equal(lastSeenReplyFor(empty, "a1"), null);
   const marked = withLastSeenReply(empty, "a1", "2026-01-01T00:00:00.000Z");
-  assert.equal(lastSeenReplyFor(marked, "a1"), "2026-01-01T00:00:00.000Z");
-  assert.equal(lastSeenReplyFor(marked, "a2"), null);
+  assert.equal(marked.lastSeenReplyByAgent.a1, "2026-01-01T00:00:00.000Z");
+  assert.equal(marked.lastSeenReplyByAgent.a2, undefined);
   const roundTrip = PickerSettingsSchema.parse(JSON.parse(JSON.stringify(marked)));
   assert.deepEqual(roundTrip, marked);
 });

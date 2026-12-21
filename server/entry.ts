@@ -11,7 +11,6 @@ import {
   MAX_MESSAGE_CHARS,
   RECEIPT_KIND,
   RECEIPT_VERSION,
-  type ReceiptData,
 } from "../shared/receipt";
 import { pickerSettings } from "../shared/settings";
 import { prepareSpeechText, resolveSpeechVoice } from "../shared/speech";
@@ -21,9 +20,6 @@ import { deliverReply } from "./reply-delivery";
 import { listPiperVoices, renderSpeechWav } from "./speech";
 import { appendRoutingRecord, resolveRoutingLogPath } from "./store";
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : "Reply failed.";
-}
 
 export function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(pickerSettings);

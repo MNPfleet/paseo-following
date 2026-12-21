@@ -49,11 +49,9 @@ import {
 } from "./send-sheet-model";
 import { followingRowLayout } from "./following-tier-control";
 import { SEND_SHEET_TITLE, shouldMountSheet } from "./sheet-state";
-import { subscribeMultiPickerRequest, takeMultiPickerRequest } from "./multi-picker-request";
 import { setSelectedTarget } from "./target-selection";
 import {
   prefillDecision,
-  suggestedSubtitle,
 } from "./to-pill-model";
 import { formatRelativeTime } from "./picker-model";
 import {
@@ -86,8 +84,6 @@ export function FollowedAgentsFooter({
   const writeSettings = useRpc(settingsRpc(PICKER_SETTINGS_ID).write);
   const includeBackground =
     settings.status === "ready" ? settings.values.includeBackgroundAgents : true;
-  const includeClosed =
-    settings.status === "ready" ? settings.values.includeClosedInPickers : false;
   const [agents, setAgents] = useState<AliasAgent[]>([]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetSelectedIds, setSheetSelectedIds] = useState<string[]>([]);
@@ -97,6 +93,7 @@ export function FollowedAgentsFooter({
   const [idleOnly, setIdleOnly] = useState(false);
   const [unreachableOnly, setUnreachableOnly] = useState(false);
   const [collapsedWorkspaceIds, setCollapsedWorkspaceIds] = useState<string[]>([]);
+  const [sheetPinNote, setSheetPinNote] = useState<string | null>(null);
   const sendToAgent = useRpc(agentReplyRpc);
   const [expandedAgentIds, setExpandedAgentIds] = useState<string[]>([]);
   const [compactExpanded, setCompactExpanded] = useState(false);
@@ -151,8 +148,53 @@ export function FollowedAgentsFooter({
     [tierAgents, expandedAgentIds, openAgentChipStyle],
   );
   const followingAgentsKey = followingAgents.map((agent) => agent.id).join(",");
+  const ultraSegments = useMemo(
+    () => followingSegmentModel(followingAgents).segments,
+    [followingAgents],
+  );
+  const liveWindow = useMemo(() => liveAvatarWindow(followingAgents), [followingAgents]);
+  const liveLine = useMemo(
+    () => liveActivityLine(followingAgents, new Date()),
+    [followingAgents],
+  );
+  const liveLineTone = useMemo(() => {
+    const latest =
+      followingAgents.find((agent) => agent.id === liveLine.agentId) ?? followingAgents[0];
+    return latest ? mapAgentStatus(latest).tone : "muted";
+  }, [followingAgents, liveLine.agentId]);
   const debugMetrics =
     settings.status === "ready" ? settings.values.timelineDebugMetrics : false;
+
+  const composers = useComposers({ agentId });
+  const composer = composers[0] ?? null;
+  const prefillOnCardOpen =
+    settings.status === "ready" ? settings.values.prefillOnCardOpen : false;
+  const previousOpenIds = useRef<string[]>([]);
+
+  useEffect(() => {
+    setFollowingChipCount(agentId, tierAgents.length);
+    return () => setFollowingChipCount(agentId, 0);
+  }, [agentId, tierAgents.length]);
+
+  useEffect(() => {
+    const previous = previousOpenIds.current;
+    previousOpenIds.current = expandedAgentIds;
+    const newlyOpened = expandedAgentIds.filter((id) => !previous.includes(id));
+    const openedId = newlyOpened[newlyOpened.length - 1];
+    if (!openedId) return;
+    const opened = resolution.followed.find((agent) => agent.id === openedId);
+    if (!opened) return;
+    setSelectedTarget(agentId, {
+      id: opened.id,
+      name: opened.title?.trim() || opened.id,
+      status: opened.status,
+      workspaceId: opened.workspaceId ?? null,
+      workspaceName: opened.workspaceName ?? null,
+    });
+    if (composer && prefillDecision(prefillOnCardOpen, composer.prompt)) {
+      composer.setPrompt("/to ");
+    }
+  }, [expandedAgentIds, resolution.followed, agentId, composer, prefillOnCardOpen]);
 
   useEffect(() => {
     const store = getTimelineStore(paseo as unknown as PaseoTimelineApi);
@@ -227,7 +269,7 @@ export function FollowedAgentsFooter({
     [settings, writeSettings],
   );
 
-  const deliverToSelected = useCallback(
+  const pinAndDeliverToSelected = useCallback(
     async (ids: string[], message: string): Promise<BroadcastResultRow[]> => {
       if (ids.length === 0) return [];
       if (settings.status === "ready") {
@@ -259,13 +301,15 @@ export function FollowedAgentsFooter({
 
   const applySheet = useCallback(async () => {
     if (sheetSelectedIds.length === 0) return;
-    const rows = await deliverToSelected(sheetSelectedIds, sheetMessage);
+    const ids = sheetSelectedIds;
+    const rows = await pinAndDeliverToSelected(ids, sheetMessage);
+    setSheetPinNote(`${ids.length} agent${ids.length === 1 ? "" : "s"} added to Main.`);
     if (!sheetMessage.trim()) {
       setSheetOpen(false);
       return;
     }
     setSheetResults(rows);
-  }, [sheetSelectedIds, sheetMessage, deliverToSelected]);
+  }, [sheetSelectedIds, sheetMessage, pinAndDeliverToSelected]);
 
   const setTier = useCallback(
     (next: FollowingTier) => {
@@ -476,7 +520,7 @@ export function FollowedAgentsFooter({
       ) : followingLayout === "ultra" ? (
         <View style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 6 }}>
           <View style={{ flex: 1, flexDirection: "row", gap: 2 }}>
-            {followingSegmentModel(followingAgents).segments.map((segment) => (
+            {ultraSegments.map((segment) => (
               <Pressable
                 key={segment.agentId}
                 onPress={() => openChip(segment.agentId)}
@@ -509,7 +553,7 @@ export function FollowedAgentsFooter({
         <View style={{ minHeight: 52, gap: 4 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              {liveAvatarWindow(followingAgents).visible.map((entry, index) => (
+              {liveWindow.visible.map((entry, index) => (
                 <Pressable
                   key={entry.id}
                   onPress={() => openChip(entry.id)}
@@ -523,7 +567,7 @@ export function FollowedAgentsFooter({
                   />
                 </Pressable>
               ))}
-              {liveAvatarWindow(followingAgents).overflow > 0 ? (
+              {liveWindow.overflow > 0 ? (
                 <View
                   style={{
                     marginLeft: -8,
@@ -538,7 +582,7 @@ export function FollowedAgentsFooter({
                   }}
                 >
                   <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.tiny }}>
-                    +{liveAvatarWindow(followingAgents).overflow}
+                    +{liveWindow.overflow}
                   </Text>
                 </View>
               ) : null}
@@ -564,24 +608,12 @@ export function FollowedAgentsFooter({
               onPress={() => setLiveExpanded((current) => !current)}
               style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4 }}
             >
-              <StatusDot
-                tone={
-                  liveActivityLine(followingAgents, new Date()).agentId
-                    ? mapAgentStatus(
-                        followingAgents.find(
-                          (entry) =>
-                            entry.id === liveActivityLine(followingAgents, new Date()).agentId,
-                        ) ?? followingAgents[0],
-                      ).tone
-                    : "muted"
-                }
-                theme={theme}
-              />
+              <StatusDot tone={liveLineTone} theme={theme} />
               <Text
                 numberOfLines={1}
                 style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.caption, flex: 1 }}
               >
-                {liveActivityLine(followingAgents, new Date()).text}
+                {liveLine.text}
               </Text>
             </Pressable>
           </View>
@@ -948,6 +980,10 @@ export function FollowedAgentsFooter({
 
             <Text style={textStyles(theme).mutedSmall}>
               Tap agents or a workspace checkbox
+            </Text>
+
+            <Text style={textStyles(theme).mutedSmall}>
+              {sheetPinNote ?? "Selected agents are added to Main."}
             </Text>
 
             <TextInput

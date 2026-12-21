@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AliasAgent } from "../shared/resolve";
 import { agent } from "../test/agents";
 import {
   buildParticipantOptions,

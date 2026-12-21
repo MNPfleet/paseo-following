@@ -168,8 +168,8 @@ Interactive agent chats get one compact, read-only footer item:
   Busy/Idle/Unreachable text. Unreachable and current-agent rows are disabled.
   A Message field and the primary action sit at the bottom: **Select agents**
   with nothing selected, otherwise **Send to N agents** with a message or
-  **Add N agents** without one. Sends go to each selected agent separately
-  through the queued path with per-agent results. The sheet closes from its `×`,
+  **Add N agents** without one. Selected agents are added to Main; sends go to
+  each selected agent separately through the queued path with per-agent results. The sheet closes from its `×`,
   a tap outside, Escape, or the `+` chip again.
 - **Strictly read-only:** the cards never send to or append into any agent's
   timeline. Pin/unpin only changes plugin settings.

@@ -1,6 +1,6 @@
 {
   "name": "paseo-plugin-to-router",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Paseo plugin: explicit /to <alias> <message> routing between agents in a workspace",
   "files": [

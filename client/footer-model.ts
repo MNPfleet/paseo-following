@@ -5,7 +5,6 @@ import {
 } from "../shared/agent-status";
 import type { AliasAgent } from "../shared/resolve";
 import type { FollowingTier } from "../shared/settings";
-import { buildParticipantOptions } from "./picker-model";
 
 export const FOLLOWED_AGENT_CAP = 5;
 
@@ -45,25 +44,6 @@ export function resolveFollowedAgents(input: {
     followed: resolved.slice(0, cap),
     overflow: Math.max(0, resolved.length - cap),
   };
-}
-
-/** The footer's inline picker excludes everything already followed. */
-export function footerPickerOptions(
-  agents: readonly AliasAgent[],
-  query: string,
-  followedIds: readonly string[],
-  currentWorkspaceId: string,
-  limit = 20,
-  includeClosed = false,
-) {
-  return buildParticipantOptions(
-    agents,
-    query,
-    followedIds,
-    currentWorkspaceId,
-    limit,
-    includeClosed,
-  );
 }
 
 export type CardStatusTone = AgentStatusTone;
@@ -317,16 +297,6 @@ export function mapAgentStatusPill(
   return { label: view.pillLabel, tone: view.pillTone, icon: view.icon };
 }
 
-/** The last messages of one agent's timeline, oldest first. */
-export function tailMessages(
-  entries: readonly ChatTimelineEntry[],
-  limit = 2,
-  agentName = "Agent",
-): ChatMessage[] {
-  if (limit <= 0) return [];
-  return timelineMessages(entries, agentName).slice(-limit);
-}
-
 /** The most recent message the agent itself wrote, for the card summary. */
 export function latestAgentReply(
   entries: readonly ChatTimelineEntry[],
@@ -362,31 +332,4 @@ export function fullViewMessage(
     if (messages[index].role === "agent") return messages[index];
   }
   return null;
-}
-
-export type TimelineEventAction = "refetch" | "append" | "ignore";
-
-/**
- * Reconnect and history rewrites must refetch; ordinary timeline events can be
- * appended locally. Nothing here polls.
- */
-export function timelineEventAction(
-  event: { event?: { type?: string } } | null | undefined,
-): TimelineEventAction {
-  const type = event?.event?.type;
-  if (type === "subscription_restored" || type === "replacement" || type === "rewind") {
-    return "refetch";
-  }
-  if (type === "timeline") return "append";
-  return "ignore";
-}
-
-export function timelineEntryFromEvent(
-  event: { event?: { type?: string; item?: unknown } } | null | undefined,
-  now: string,
-): ChatTimelineEntry | null {
-  if (timelineEventAction(event) !== "append") return null;
-  const item = event?.event?.item;
-  if (!item || typeof item !== "object") return null;
-  return { timestamp: now, item: item as ChatTimelineItemLike };
 }

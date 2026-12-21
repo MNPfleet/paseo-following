@@ -85,10 +85,6 @@ export function withLastPicked(
   };
 }
 
-export function isPinned(values: PickerSettingsValues, agentId: string): boolean {
-  return values.pinnedAgentIds.includes(agentId);
-}
-
 export function withPinned(
   values: PickerSettingsValues,
   agentId: string,
@@ -98,10 +94,6 @@ export function withPinned(
   if (pinned) current.add(agentId);
   else current.delete(agentId);
   return { ...values, pinnedAgentIds: [...current] };
-}
-
-export function lastSeenReplyFor(values: PickerSettingsValues, agentId: string): string | null {
-  return values.lastSeenReplyByAgent[agentId] ?? null;
 }
 
 export function withLastSeenReply(
@@ -176,9 +168,6 @@ export function parseQuickReplies(text: string): string[] {
   return replies;
 }
 
-export function quickRepliesFor(values: PickerSettingsValues): string[] {
-  return values.quickReplyPresets;
-}
 
 export type SettingsDataAction =
   | "clear-picker-recents"

@@ -32,15 +32,6 @@ import {
 import { textStyles } from "./text-styles";
 import { pillLabel, shouldShowToPill } from "./to-pill-model";
 
-function toSelected(agent: AliasAgent): SelectedTarget {
-  return {
-    id: agent.id,
-    name: agent.title?.trim() || agent.id,
-    status: agent.status,
-    workspaceId: agent.workspaceId ?? null,
-    workspaceName: agent.workspaceName ?? null,
-  };
-}
 
 function useSelectedTargets(agentId: string) {
   return useSyncExternalStore(

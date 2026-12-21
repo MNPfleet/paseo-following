@@ -5,7 +5,6 @@ import {
   describeResolutionError,
   rankAgentsForPicker,
   resolveAlias,
-  type AliasAgent,
 } from "./resolve";
 
 

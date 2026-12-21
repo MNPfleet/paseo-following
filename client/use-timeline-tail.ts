@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 import { usePaseo } from "@getpaseo/plugin/client";
-import { useEffect } from "react";
 import {
   useTimelineStore,
   type PaseoTimelineApi,
