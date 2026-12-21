@@ -138,3 +138,10 @@ export function broadcastResults(
       : { agentId, label: "Failed", error: result?.error ?? "No result." };
   });
 }
+
+/** Workspace headers with no rows are noise in the sheet. */
+export function dropEmptySections(
+  sections: readonly MultiPickerSection[],
+): MultiPickerSection[] {
+  return sections.filter((section) => section.agents.length > 0);
+}

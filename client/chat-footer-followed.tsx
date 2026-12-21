@@ -36,6 +36,7 @@ import { FollowedAgentChip } from "./followed-agent-chip";
 import {
   agentStatusLabel,
   broadcastResults,
+  dropEmptySections,
   flattenSections,
   multiPickerSections,
   pickerButtonLabel,
@@ -126,7 +127,7 @@ export function FollowedAgentsFooter({
   const followingRowStyle =
     settings.status === "ready" ? settings.values.followingRowStyle : "compact";
   const pickerSections = useMemo(
-    () => multiPickerSections(agents, workspaceKey, agentId, includeClosed),
+    () => dropEmptySections(multiPickerSections(agents, workspaceKey, agentId, includeClosed)),
     [agents, workspaceKey, agentId, includeClosed],
   );
   const pickerAgents = useMemo(() => flattenSections(pickerSections), [pickerSections]);
@@ -529,17 +530,11 @@ export function FollowedAgentsFooter({
         onOpenChange={(open) => setSheetMode(open ? (sheetMode ?? "quick") : null)}
         title={sheetTitle(sheetMode)}
       >
-        <Modal.Content>
+        <Modal.Content scrollable={false}>
           {sheetMode === "quick" ? (
-            <View style={{ gap: 8 }}>
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <Text style={[textStyles(theme).subtitle, { flex: 1 }]}>Choose agents</Text>
-                <Pressable accessibilityLabel="Close quick picker" hitSlop={8} onPress={() => setSheetMode(null)}>
-                  <Text style={textStyles(theme).muted}>×</Text>
-                </Pressable>
-              </View>
-
+            <View style={{ flex: 1, minHeight: 0, gap: 8 }}>
               <Text style={textStyles(theme).sectionTitle}>SUGGESTED</Text>
+              <ScrollView style={{ flex: 1, minHeight: 0 }}>
               {quickModel.suggested.map((entry) => {
                 const active = quickSelectedIds.includes(entry.id);
                 const status = mapAgentStatus(entry);
@@ -584,6 +579,8 @@ export function FollowedAgentsFooter({
                 <Text style={[textStyles(theme).body, { flex: 1 }]}>All agents</Text>
                 <Text style={textStyles(theme).mutedSmall}>{quickModel.allAgentsCount} ›</Text>
               </Pressable>
+
+              </ScrollView>
 
               <TextInput
                 value={quickMessage}
@@ -649,7 +646,7 @@ export function FollowedAgentsFooter({
             </View>
           ) : (
           <>
-          <View style={{ gap: 8 }}>
+          <View style={{ flex: 1, minHeight: 0, gap: 8 }}>
             <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
               {(
                 [
@@ -677,7 +674,7 @@ export function FollowedAgentsFooter({
               ))}
             </View>
 
-            <ScrollView style={{ maxHeight: 320 }}>
+            <ScrollView style={{ flex: 1, minHeight: 0 }}>
               {pickerSections.map((section) => (
                 <View key={section.workspaceId ?? "unknown"} style={{ gap: 3, marginBottom: 8 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>

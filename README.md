@@ -162,7 +162,9 @@ Interactive agent chats get one compact, read-only footer item:
   message it reads **Add N agents** and only follows/pins. Sends go to each
   selected agent separately through the queued path, with per-agent
   queued/failed results. The picker closes from its `×`, a tap outside, Escape,
-  or the `+` chip again.
+  or the `+` chip again. Both agent sheets use a bounded flex layout: the list
+  fills and scrolls, the message field and primary action stay at the bottom,
+  and empty workspace groups are omitted.
 - **Strictly read-only:** the cards never send to or append into any agent's
   timeline. Pin/unpin only changes plugin settings.
 - **Read aloud:** a card's speaker control renders its summary with local piper

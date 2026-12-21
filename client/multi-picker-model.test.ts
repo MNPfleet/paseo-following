@@ -5,6 +5,7 @@ import {
   agentStatusLabel,
   broadcastResults,
   flattenSections,
+  dropEmptySections,
   multiPickerSections,
   pickerButtonLabel,
   quickSelection,
@@ -74,5 +75,29 @@ test("per-agent broadcast results map queued and failed compactly", () => {
       { agentId: "a2", label: "Failed", error: "offline" },
       { agentId: "a3", label: "Failed", error: "No result." },
     ],
+  );
+});
+
+test("empty workspace groups are dropped from the sheet", () => {
+  assert.deepEqual(
+    dropEmptySections([
+      { workspaceId: "w1", workspaceName: "Alpha", isCurrent: true, agents: [] },
+      {
+        workspaceId: "w2",
+        workspaceName: "Beta",
+        isCurrent: false,
+        agents: [
+          {
+            id: "a1",
+            name: "Ellis",
+            status: "idle",
+            workspaceId: "w2",
+            workspaceName: "Beta",
+            unreachable: false,
+          },
+        ],
+      },
+    ]).map((section) => section.workspaceId),
+    ["w2"],
   );
 });
