@@ -103,6 +103,10 @@ Routing records live under the Paseo plugin data directory at `$PASEO_HOME/plugi
 
 Piper is optional. It is found on `PATH` or `PIPER_BIN`; voices come from `PIPER_VOICES_DIR`, `~/.piper-voices`, or `~/.local/share/piper/voices`.
 
+## Docs
+
+Detailed documentation lives in [docs/](docs/README.md): architecture, features, data model, gestures, development, history, and troubleshooting.
+
 ## Development
 
 ```bash
