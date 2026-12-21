@@ -25,8 +25,6 @@ Several ideas can run in parallel. Each agent keeps its own workspace and contex
 
 ## Screenshots
 
-![Following row](assets/interface-following.png)
-
 ![Agent card](assets/interface-card.png)
 
 ## Quick start
