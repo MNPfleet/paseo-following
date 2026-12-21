@@ -443,6 +443,7 @@ export const FollowedAgentCard = memo(function FollowedAgentCard({
                                     color: segment.dimmed
                                       ? theme.colors.foregroundMuted
                                       : theme.colors.foreground,
+                                    opacity: segment.dimmed ? 0.75 : 1,
                                   }
                         }
                       >

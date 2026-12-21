@@ -1,55 +1,76 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { annotateMessage, buildAnnotatedSegments } from "./annotate-message";
+import {
+  annotateMessage,
+  buildAnnotatedSegments,
+  normalizeAnnotationText,
+} from "./annotate-message";
 
-test("spans are exact offsets into the original text and never overlap", () => {
-  const text = "This is important: keep the API stable. Want me to add a test? I recommend we ship it.";
-  const spans = annotateMessage(text);
+test("markdown is stripped before annotation", () => {
+  const raw = "# **Bold** [link](https://x) `code`\n```ts\nconst x = 1;\n```\nplain";
+  assert.equal(normalizeAnnotationText(raw), "Bold link code\n\nplain");
+});
+
+test("spans are exact offsets into the displayed plain text", () => {
+  const raw = "**Critical:** the deploy failed, so retry.";
+  const shown = normalizeAnnotationText(raw);
+  const spans = annotateMessage(raw);
   assert.ok(spans.length > 0);
   for (const span of spans) {
-    assert.equal(text.slice(span.start, span.end), span.text);
-  }
-  for (let i = 1; i < spans.length; i += 1) {
-    assert.ok(spans[i - 1].end <= spans[i].start);
+    assert.equal(shown.slice(span.start, span.end), span.text);
+    assert.doesNotMatch(span.text, /\*\*|`/);
   }
 });
 
-test("priority resolves a sentence that matches several rules", () => {
-  const text = "I recommend we approve? Let's do it.";
-  const spans = annotateMessage(text);
-  assert.equal(spans[0].type, "decision");
+test("no span crosses a newline", () => {
+  const spans = annotateMessage("Critical risk one\nCritical risk two");
+  assert.ok(spans.length > 0);
+  for (const span of spans) assert.equal(span.text.includes("\n"), false);
 });
 
-test("fenced code blocks are skipped", () => {
-  const text = "```ts\nconst risk = 1;\n```\nPlain explanation.";
-  const spans = annotateMessage(text);
-  assert.equal(spans.some((span) => span.text.includes("const risk")), false);
-  assert.ok(spans.every((span) => !span.text.includes("```")));
+test("clause extraction picks the trigger clause, not the whole sentence", () => {
+  const raw = "The build is green, but the deploy failed because the token expired.";
+  const [span] = annotateMessage(raw);
+  assert.ok(span);
+  assert.match(span.text, /deploy failed/);
+  assert.doesNotMatch(span.text, /build is green/);
+  assert.ok(span.text.length <= 80);
 });
 
-test("at most six spans are kept", () => {
-  const text = Array.from({ length: 12 }, (_, index) => `Risk number ${index} matters.`).join(" ");
-  assert.equal(annotateMessage(text).length, 6);
+test("a long trigger clause is capped at about 80 characters", () => {
+  const raw = `This is a very long sentence with a lot of context words before the critical problem ${"and more words ".repeat(12)}which must be fixed.`;
+  const [span] = annotateMessage(raw);
+  assert.ok(span);
+  assert.ok(span.text.length <= 80);
+  assert.match(span.text, /critical|problem|must/);
 });
 
-test("empty or highlight-free input returns no spans", () => {
+test("cap, merge, and priority keep at most three non-overlapping spans", () => {
+  const capped = annotateMessage(
+    "I recommend A.\nShould I do B?\nRisk C.\nI recommend D.",
+  );
+  assert.equal(capped.length, 3);
+  assert.equal(capped.some((span) => span.type === "decision"), true);
+
+  const [merged] = annotateMessage("Risk one. Risk two.");
+  assert.match(merged.text, /Risk one\. Risk two\./);
+
+  const [priority] = annotateMessage("I recommend we approve?");
+  assert.equal(priority.type, "decision");
+});
+
+test("a line with a highlight stays fully opaque, pure context lines dim", () => {
+  const raw = "Intro.\nPlain context.\nContext sentence. This is critical.";
+  const shown = normalizeAnnotationText(raw);
+  const segments = buildAnnotatedSegments(shown, annotateMessage(raw));
+  assert.equal(segments.map((segment) => segment.text).join(""), shown);
+  assert.equal(segments.find((segment) => segment.text.includes("Plain context"))?.dimmed, true);
+  assert.equal(segments.find((segment) => segment.text.includes("Context sentence"))?.dimmed, false);
+  assert.equal(segments.find((segment) => segment.type === "key_point")?.dimmed, false);
+});
+
+test("empty input returns no spans and no segments", () => {
   assert.deepEqual(annotateMessage(""), []);
   assert.deepEqual(annotateMessage("   \n\n"), []);
-  assert.equal(annotateMessage("Just a plain neutral line").length, 1); // first sentence is a key point
-});
-
-test("a paragraph with a highlight is not dimmed, but a plain paragraph is", () => {
-  const text = "This is important.\n\nPlain middle paragraph.\n\nContext sentence. Another warning.";
-  const spans = annotateMessage(text);
-  const segments = buildAnnotatedSegments(text, spans);
-  const plain = segments.find((segment) => segment.text.includes("Plain middle"));
-  assert.ok(plain);
-  assert.equal(plain.dimmed, true);
-  const context = segments.find((segment) => segment.text.includes("Context sentence"));
-  assert.ok(context);
-  assert.equal(context.dimmed, false);
-  const highlighted = segments.find((segment) => segment.type === "key_point");
-  assert.ok(highlighted);
-  assert.equal(highlighted.dimmed, false);
-  assert.equal(segments.map((segment) => segment.text).join(""), text);
+  assert.deepEqual(buildAnnotatedSegments("", []), []);
 });

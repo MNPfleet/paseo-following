@@ -1,3 +1,5 @@
+import { stripFencedCode, stripInlineMarkdown } from "../shared/text";
+
 export type AnnotationType = "key_point" | "decision" | "question";
 
 export interface AnnotationSpan {
@@ -14,51 +16,37 @@ const PRIORITY: Record<AnnotationType, number> = {
   key_point: 1,
 };
 
-const QUESTION_ASKS = ["want me to", "should i", "shall i", "do you want", "approve?"];
-const DECISION_PHRASES = [
-  "i recommend",
-  "i'd go with",
-  "we should",
-  "let's",
+const QUESTION_ASKS = ["want me to", "should i", "shall i"];
+const DECISION_TRIGGERS = [
+  "recommend",
+  "should",
+  "will",
   "decided",
+  "choose instead",
   "i'll do",
+  "let's",
   "proposed",
-  "approve",
 ];
-const KEY_POINT_PHRASES = [
-  "important",
-  "risk",
+const KEY_TRIGGERS = [
+  "fail",
+  "critical",
+  "blocked",
+  "error",
   "warning",
+  "risk",
+  "needs",
   "must",
   "never",
-  "critical",
+  "important",
   "the problem is",
-  "because",
-  "blocked",
 ];
 
-const MAX_SPANS = 6;
-const LONG_SENTENCE = 200;
-const WINDOW_RADIUS = 80;
+const MAX_SPANS = 3;
+const MAX_SPAN_CHARS = 80;
 
 interface Range {
   start: number;
   end: number;
-}
-
-interface Sentence {
-  start: number;
-  end: number;
-}
-
-interface Candidate extends AnnotationSpan {}
-
-function codeRanges(text: string): Range[] {
-  const ranges: Range[] = [];
-  for (const match of text.matchAll(/```[\s\S]*?(?:```|$)/g)) {
-    ranges.push({ start: match.index, end: match.index + match[0].length });
-  }
-  return ranges;
 }
 
 function trimRange(text: string, range: Range): Range {
@@ -68,38 +56,60 @@ function trimRange(text: string, range: Range): Range {
   return { start, end };
 }
 
-/** Splits a sentence around fenced code, keeping only the prose outside it. */
-function outsideCode(text: string, sentence: Range, code: readonly Range[]): Range[] {
-  let pieces: Range[] = [sentence];
-  for (const block of code) {
-    const next: Range[] = [];
-    for (const piece of pieces) {
-      if (block.end <= piece.start || block.start >= piece.end) {
-        next.push(piece);
-        continue;
-      }
-      if (block.start > piece.start) next.push({ start: piece.start, end: block.start });
-      if (block.end < piece.end) next.push({ start: block.end, end: piece.end });
-    }
-    pieces = next;
-  }
-  return pieces.map((piece) => trimRange(text, piece)).filter((piece) => piece.end > piece.start);
+/** The exact plain text the Skim view displays. */
+export function normalizeAnnotationText(text: string): string {
+  return stripFencedCode(text)
+    .split("\n")
+    .map((line) => stripInlineMarkdown(line).replace(/[ \t]+/g, " ").trimEnd())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
-function sentenceRanges(text: string): Range[] {
-  const sentences: Sentence[] = [];
-  const boundary = /[.!?]+(?=\s|$)/g;
-  let cursor = 0;
-  while (cursor < text.length) {
-    while (cursor < text.length && /\s/.test(text[cursor])) cursor += 1;
-    if (cursor >= text.length) break;
-    boundary.lastIndex = cursor;
-    const match = boundary.exec(text);
-    const end = match ? match.index + match[0].length : text.length;
-    sentences.push({ start: cursor, end });
+function lineRanges(text: string): Range[] {
+  const ranges: Range[] = [];
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] === "\n") {
+      ranges.push({ start, end: index });
+      start = index + 1;
+    }
+  }
+  ranges.push({ start, end: text.length });
+  return ranges;
+}
+
+/** Sentences inside one line, with exact offsets. */
+function sentenceRanges(text: string, line: Range): Range[] {
+  const ranges: Range[] = [];
+  let cursor = line.start;
+  while (cursor < line.end) {
+    while (cursor < line.end && /\s/.test(text[cursor])) cursor += 1;
+    if (cursor >= line.end) break;
+    const slice = text.slice(cursor, line.end);
+    const boundary = /[.!?]+(?=\s|$)/.exec(slice);
+    const end = boundary ? cursor + boundary.index + boundary[0].length : line.end;
+    ranges.push({ start: cursor, end });
     cursor = end;
   }
-  return sentences;
+  return ranges;
+}
+
+/** Clauses split on punctuation, dashes, and connector words. */
+function clauseRanges(text: string, sentence: Range): Range[] {
+  const slice = text.slice(sentence.start, sentence.end);
+  const separator = /[,;:]|\s[-–—]\s|\b(?:and|but|because|which|so|while)\b/gi;
+  const ranges: Range[] = [];
+  let start = 0;
+  for (const match of slice.matchAll(separator)) {
+    const at = match.index ?? 0;
+    const connector = /^[a-z]/i.test(match[0]);
+    const end = start + (at - start);
+    if (end > start) ranges.push(trimRange(text, { start: sentence.start + start, end: sentence.start + end }));
+    start = connector ? at : at + match[0].length;
+  }
+  ranges.push(trimRange(text, { start: sentence.start + start, end: sentence.end }));
+  return ranges.filter((range) => range.end > range.start);
 }
 
 function containsAny(text: string, phrases: readonly string[]): boolean {
@@ -117,33 +127,30 @@ function findPhrase(text: string, phrases: readonly string[]): number {
   return best;
 }
 
-function wordBoundaryStart(text: string, start: number): number {
-  let index = start;
-  while (index > 0 && !/\s/.test(text[index - 1])) index -= 1;
-  return index;
+function triggerFor(type: AnnotationType, sentence: string, first: boolean): number {
+  if (type === "decision") return findPhrase(sentence, DECISION_TRIGGERS);
+  if (type === "question") {
+    const question = sentence.lastIndexOf("?");
+    if (question >= 0) return question;
+    return findPhrase(sentence, QUESTION_ASKS);
+  }
+  const key = findPhrase(sentence, KEY_TRIGGERS);
+  return key >= 0 ? key : first ? 0 : -1;
 }
 
-function wordBoundaryEnd(text: string, end: number): number {
-  let index = end;
-  while (index < text.length && !/\s/.test(text[index])) index += 1;
-  return index;
-}
-
-/** Long sentences highlight a window around the trigger instead of the whole paragraph. */
-function focusedRange(text: string, sentence: Range, type: AnnotationType): Range {
-  if (sentence.end - sentence.start <= LONG_SENTENCE) return sentence;
-  const phrases =
-    type === "decision"
-      ? DECISION_PHRASES
-      : type === "question"
-        ? QUESTION_ASKS
-        : KEY_POINT_PHRASES;
-  const local = text.slice(sentence.start, sentence.end);
-  const trigger = findPhrase(local, phrases);
-  if (trigger < 0) return sentence;
-  const start = wordBoundaryStart(local, Math.max(0, trigger - WINDOW_RADIUS));
-  const end = wordBoundaryEnd(local, Math.min(local.length, trigger + WINDOW_RADIUS));
-  return trimRange(text, { start: sentence.start + start, end: sentence.start + end });
+function clampSpan(text: string, clause: Range, trigger: number): Range {
+  const trimmed = trimRange(text, clause);
+  if (trimmed.end - trimmed.start <= MAX_SPAN_CHARS) return trimmed;
+  let start = Math.max(trimmed.start, trigger - Math.floor(MAX_SPAN_CHARS / 2));
+  let end = Math.min(trimmed.end, start + MAX_SPAN_CHARS);
+  if (end === trimmed.end) start = Math.max(trimmed.start, end - MAX_SPAN_CHARS);
+  while (start > trimmed.start && !/\s/.test(text[start - 1])) start -= 1;
+  while (end < trimmed.end && !/\s/.test(text[end])) end += 1;
+  if (end - start > MAX_SPAN_CHARS) {
+    end = start + MAX_SPAN_CHARS;
+    while (end > start && !/\s/.test(text[end])) end -= 1;
+  }
+  return trimRange(text, { start, end });
 }
 
 function spansOverlap(a: Range, b: Range): boolean {
@@ -155,44 +162,51 @@ function valid(text: string, span: AnnotationSpan): boolean {
     span.start >= 0 &&
     span.end <= text.length &&
     span.start < span.end &&
+    !span.text.includes("\n") &&
     text.slice(span.start, span.end) === span.text
   );
 }
 
 /**
- * Deterministic semantic highlighter over the original message. It only ever
- * returns exact substrings of `text`, and an empty list when nothing stands out.
+ * Deterministic clause-level highlighter over normalized plain text. It only
+ * returns exact substrings of the displayed text and an empty list when nothing
+ * stands out.
  */
-export function annotateMessage(text: string): AnnotationSpan[] {
+export function annotateMessage(raw: string): AnnotationSpan[] {
+  const text = normalizeAnnotationText(raw);
   if (!text.trim()) return [];
-  const code = codeRanges(text);
-  const candidates: Candidate[] = [];
+  const candidates: AnnotationSpan[] = [];
 
-  sentenceRanges(text).forEach((sentence, index) => {
-    for (const prose of outsideCode(text, sentence, code)) {
-      const value = text.slice(prose.start, prose.end);
-      if (!value.trim()) continue;
-      const lower = value.toLowerCase();
-      const matched: AnnotationType[] = [];
-      if (containsAny(lower, DECISION_PHRASES)) matched.push("decision");
-      if (lower.trimEnd().endsWith("?") || containsAny(lower, QUESTION_ASKS)) {
-        matched.push("question");
-      }
-      if (index === 0 || containsAny(lower, KEY_POINT_PHRASES)) matched.push("key_point");
+  for (const line of lineRanges(text)) {
+    sentenceRanges(text, line).forEach((sentence, index) => {
+      const value = text.slice(sentence.start, sentence.end);
+      if (!value.trim()) return;
+      const first = index === 0 && line.start === 0;
+      const types: AnnotationType[] = [];
+      if (containsAny(value, DECISION_TRIGGERS)) types.push("decision");
+      if (value.trimEnd().endsWith("?") || containsAny(value, QUESTION_ASKS)) types.push("question");
+      if (first || containsAny(value, KEY_TRIGGERS)) types.push("key_point");
 
-      for (const type of matched) {
-        const range = focusedRange(text, prose, type);
+      for (const type of types) {
+        const trigger = triggerFor(type, value, first);
+        if (trigger < 0) continue;
+        const absoluteTrigger = sentence.start + trigger;
+        const clause =
+          clauseRanges(text, sentence).find(
+            (range) => absoluteTrigger >= range.start && absoluteTrigger < range.end,
+          ) ?? sentence;
+        const range = clampSpan(text, clause, absoluteTrigger);
+        if (range.end <= range.start) continue;
         candidates.push({
           type,
           start: range.start,
           end: range.end,
           text: text.slice(range.start, range.end),
-          importance:
-            type === "decision" ? 1 : type === "question" ? 0.9 : index === 0 ? 0.7 : 0.8,
+          importance: type === "decision" ? 1 : type === "question" ? 0.9 : first ? 0.7 : 0.8,
         });
       }
-    }
-  });
+    });
+  }
 
   const accepted: AnnotationSpan[] = [];
   candidates
@@ -208,7 +222,23 @@ export function annotateMessage(text: string): AnnotationSpan[] {
       accepted.push(candidate);
     });
 
-  return accepted.sort((a, b) => a.start - b.start).slice(0, MAX_SPANS);
+  accepted.sort((a, b) => a.start - b.start);
+  const merged: AnnotationSpan[] = [];
+  for (const span of accepted) {
+    const previous = merged[merged.length - 1];
+    if (
+      previous &&
+      previous.type === span.type &&
+      span.start <= previous.end + 1 &&
+      !text.slice(previous.end, span.start).includes("\n")
+    ) {
+      previous.end = Math.max(previous.end, span.end);
+      previous.text = text.slice(previous.start, previous.end);
+    } else {
+      merged.push({ ...span });
+    }
+  }
+  return merged.slice(0, MAX_SPANS);
 }
 
 export interface AnnotatedSegment {
@@ -219,73 +249,29 @@ export interface AnnotatedSegment {
   dimmed: boolean;
 }
 
-function paragraphRanges(text: string): Range[] {
-  const ranges: Range[] = [];
-  const separator = /\n\s*\n/g;
-  let start = 0;
-  for (const match of text.matchAll(separator)) {
-    ranges.push({ start, end: match.index });
-    start = match.index + match[0].length;
-  }
-  ranges.push({ start, end: text.length });
-  return ranges;
-}
-
-/** Splits the original text into highlighted and dimmed pieces for Skim. */
+/** Splits normalized text into highlighted and dimmed pieces for Skim. */
 export function buildAnnotatedSegments(
   text: string,
   spans: readonly AnnotationSpan[],
 ): AnnotatedSegment[] {
   const validSpans = spans.filter((span) => valid(text, span)).sort((a, b) => a.start - b.start);
-  const paragraphs = paragraphRanges(text);
-  const highlightedParagraphs = paragraphs.filter((paragraph) =>
-    validSpans.some((span) => spansOverlap(paragraph, span)),
-  );
   const segments: AnnotatedSegment[] = [];
 
-  const pushGap = (start: number, end: number) => {
-    if (end <= start) return;
-    let cursor = start;
-    const push = (from: number, to: number, dimmed: boolean) => {
+  for (const line of lineRanges(text)) {
+    const lineSpans = validSpans.filter((span) => span.start < line.end && span.end > line.start);
+    const lineHasHighlight = lineSpans.length > 0;
+    const push = (from: number, to: number, type: AnnotationType | null, dimmed: boolean) => {
       if (to <= from) return;
-      segments.push({
-        start: from,
-        end: to,
-        text: text.slice(from, to),
-        type: null,
-        dimmed,
-      });
+      segments.push({ start: from, end: to, text: text.slice(from, to), type, dimmed });
     };
-    for (const paragraph of paragraphs) {
-      if (paragraph.end <= cursor) continue;
-      if (paragraph.start >= end) break;
-      if (paragraph.start > cursor) push(cursor, Math.min(paragraph.start, end), true);
-      const overlapStart = Math.max(cursor, paragraph.start);
-      const overlapEnd = Math.min(end, paragraph.end);
-      if (overlapEnd > overlapStart) {
-        const dimmed = !highlightedParagraphs.some(
-          (highlighted) => highlighted.start === paragraph.start,
-        );
-        push(overlapStart, overlapEnd, dimmed);
-        cursor = overlapEnd;
-      }
-      if (cursor >= end) break;
+    let cursor = line.start;
+    for (const span of lineSpans) {
+      push(cursor, span.start, null, !lineHasHighlight);
+      push(span.start, span.end, span.type, false);
+      cursor = span.end;
     }
-    push(cursor, end, true);
-  };
-
-  let cursor = 0;
-  for (const span of validSpans) {
-    pushGap(cursor, span.start);
-    segments.push({
-      start: span.start,
-      end: span.end,
-      text: span.text,
-      type: span.type,
-      dimmed: false,
-    });
-    cursor = span.end;
+    push(cursor, line.end, null, !lineHasHighlight);
+    if (line.end < text.length) push(line.end, line.end + 1, null, true);
   }
-  pushGap(cursor, text.length);
-  return segments.filter((segment) => segment.text.length > 0);
+  return segments;
 }

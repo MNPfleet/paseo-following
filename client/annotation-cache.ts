@@ -1,6 +1,7 @@
 import {
   annotateMessage,
   buildAnnotatedSegments,
+  normalizeAnnotationText,
   type AnnotatedSegment,
   type AnnotationSpan,
 } from "./annotate-message";
@@ -45,7 +46,7 @@ export function annotateCached(messageId: string, text: string): AnnotationSpan[
   const key = annotationCacheKey(messageId, text);
   const hit = get(spans, key);
   if (hit) return hit;
-  const result = annotateMessage(text);
+  const result = annotateMessage(normalizeAnnotationText(text));
   set(spans, key, result);
   return result;
 }
@@ -58,7 +59,8 @@ export function annotatedSegmentsCached(
   const key = annotationCacheKey(messageId, text);
   const hit = get(segments, key);
   if (hit) return hit;
-  const result = buildAnnotatedSegments(text, annotateCached(messageId, text));
+  const shown = normalizeAnnotationText(text);
+  const result = buildAnnotatedSegments(shown, annotateCached(messageId, text));
   set(segments, key, result);
   return result;
 }
