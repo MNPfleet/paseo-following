@@ -2,6 +2,7 @@ import { agentDisplayName, type AliasAgent } from "../shared/resolve";
 import { truncateWithEllipsis } from "../shared/text";
 import { ringToneForAgent, type RingTone } from "./footer-model";
 import { formatRelativeTime } from "./picker-model";
+import type { FollowingTier } from "../shared/settings";
 
 export interface FollowingSegment {
   agentId: string;
@@ -95,61 +96,55 @@ export function tapLiveLine(expanded: boolean): FollowingTap {
   return { kind: expanded ? "collapse" : "expand" };
 }
 
-export interface FollowingHeaderState {
-  activityAgentId: string | null;
+export interface HealthCounts {
+  idle: number;
+  busy: number;
+  issues: number;
 }
 
-export const INITIAL_FOLLOWING_HEADER: FollowingHeaderState = { activityAgentId: null };
-
-export function tapAgentHeader(state: FollowingHeaderState, agentId: string): FollowingHeaderState {
-  return { ...state, activityAgentId: agentId };
+/** Counts for the agents the selected tier is showing. */
+export function healthCountsFor(agents: readonly AliasAgent[]): HealthCounts {
+  return agents.reduce<HealthCounts>(
+    (counts, agent) => {
+      if (agent.requiresAttention || agent.status === "error" || agent.status === "closed") {
+        counts.issues += 1;
+      } else if (agent.status === "running" || agent.status === "initializing") {
+        counts.busy += 1;
+      } else {
+        counts.idle += 1;
+      }
+      return counts;
+    },
+    { idle: 0, busy: 0, issues: 0 },
+  );
 }
 
-export function tapHeaderLine(): FollowingHeaderState {
-  return INITIAL_FOLLOWING_HEADER;
+export type HealthKind = "idle" | "busy" | "issues";
+
+export interface HealthSegment {
+  kind: HealthKind;
+  count: number;
+  label: string;
 }
 
-export function activityPhrase(agent: {
-  status?: string;
-  requiresAttention?: boolean;
-}): string {
-  if (agent.requiresAttention) return "Needs attention";
-  if (agent.status === "running" || agent.status === "initializing") return "Busy";
-  if (agent.status === "idle") return "Idle";
-  if (agent.status === "closed") return "Unreachable";
-  return "Error";
+/** Zero categories disappear; issues only appear when there is at least one. */
+export function healthSegments(counts: HealthCounts): HealthSegment[] {
+  const segments: HealthSegment[] = [];
+  if (counts.idle > 0) segments.push({ kind: "idle", count: counts.idle, label: `${counts.idle} idle` });
+  if (counts.busy > 0) segments.push({ kind: "busy", count: counts.busy, label: `${counts.busy} busy` });
+  if (counts.issues > 0) segments.push({ kind: "issues", count: counts.issues, label: `${counts.issues}` });
+  return segments;
 }
 
-export interface FollowingHeaderView {
-  icon: "ArrowRight" | "Clock";
-  text: string;
-  muted: boolean;
-  agentId: string | null;
-}
-
-export function followingHeaderView(input: {
-  state: FollowingHeaderState;
-  targets: readonly { name: string }[];
-  agents: readonly AliasAgent[];
-  now: Date;
-}): FollowingHeaderView {
-  const active = input.state.activityAgentId
-    ? input.agents.find((agent) => agent.id === input.state.activityAgentId)
-    : null;
-  if (active) {
-    const relative = formatRelativeTime(active.lastUserMessageAt, input.now).replace(/ ago$/, "");
-    return {
-      icon: "Clock",
-      text: `${activityPhrase(active)} · ${relative}`,
-      muted: false,
-      agentId: active.id,
-    };
+/** Tapping the already-active tier toggles the Detailed expansion in Compact. */
+export function tierPressState(input: {
+  setting: "compact" | "detailed" | "ultra" | "live";
+  currentTier: FollowingTier;
+  pressedTier: FollowingTier;
+  expanded: boolean;
+}): { tier: FollowingTier; expanded: boolean } {
+  if (input.setting === "compact" && input.pressedTier === input.currentTier) {
+    return { tier: input.currentTier, expanded: !input.expanded };
   }
-  const target = input.targets[0];
-  return {
-    icon: "ArrowRight",
-    text: target?.name ?? "No target",
-    muted: !target,
-    agentId: target ? null : null,
-  };
+  return { tier: input.pressedTier, expanded: input.expanded };
 }

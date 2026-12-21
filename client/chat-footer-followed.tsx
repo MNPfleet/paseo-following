@@ -35,7 +35,7 @@ import {
 import { footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
 import { FollowedAgentChip } from "./followed-agent-chip";
-import { FollowingHeaderLine } from "./following-header-line";
+import { FollowingHealthLine } from "./following-header-line";
 import {
   broadcastResults,
   toggleSelection,
@@ -47,7 +47,7 @@ import {
   buildSendSheetModel,
   toggleWorkspaceSelection,
 } from "./send-sheet-model";
-import { followingRowLayout, pressTierPill } from "./following-tier-control";
+import { followingRowLayout } from "./following-tier-control";
 import { SEND_SHEET_TITLE, shouldMountSheet } from "./sheet-state";
 import { subscribeMultiPickerRequest, takeMultiPickerRequest } from "./multi-picker-request";
 import { setSelectedTarget } from "./target-selection";
@@ -58,6 +58,7 @@ import {
 import { formatRelativeTime } from "./picker-model";
 import {
   followingSegmentModel,
+  tierPressState,
   liveActivityLine,
   liveAvatarWindow,
 } from "./following-row-model";
@@ -93,7 +94,6 @@ export function FollowedAgentsFooter({
   const [expandedAgentIds, setExpandedAgentIds] = useState<string[]>([]);
   const [compactExpanded, setCompactExpanded] = useState(false);
   const [liveExpanded, setLiveExpanded] = useState(false);
-  const [activityAgentId, setActivityAgentId] = useState<string | null>(null);
 
   useEffect(() => {
     void Promise.all([
@@ -251,6 +251,20 @@ export function FollowedAgentsFooter({
     [settings, writeSettings, workspaceKey],
   );
 
+  const handleTierPress = useCallback(
+    (option: FollowingTier) => {
+      const next = tierPressState({
+        setting: followingRowStyle,
+        currentTier: tier,
+        pressedTier: option,
+        expanded: compactExpanded,
+      });
+      if (next.tier !== tier) setTier(next.tier);
+      setCompactExpanded(next.expanded);
+    },
+    [followingRowStyle, tier, compactExpanded, setTier],
+  );
+
   useEffect(() => {
     if (settings.status !== "ready") return;
     const next = openAgentIdsFor(settings.values, workspaceKey);
@@ -275,7 +289,6 @@ export function FollowedAgentsFooter({
 
   const openChip = useCallback(
     (targetId: string) => {
-      setActivityAgentId(targetId);
       const next = pressChip({ expandedAgentIds }, targetId);
       updateExpanded(next.expandedAgentIds);
     },
@@ -307,11 +320,10 @@ export function FollowedAgentsFooter({
         overflow: "hidden",
       }}
     >
-      <FollowingHeaderLine
-        agentId={agentId}
-        agents={followingAgents}
-        activityAgentId={activityAgentId}
-        onReset={() => setActivityAgentId(null)}
+      <FollowingHealthLine
+        agents={tierAgents}
+        tier={tier}
+        onTierPress={handleTierPress}
         theme={theme}
       />
       {followingLayout === "compact" ? (
@@ -372,28 +384,7 @@ export function FollowedAgentsFooter({
                 <Text style={{ color: theme.colors.foregroundMuted }}>+</Text>
               </Pressable>
             </ScrollView>
-            <Pressable
-              onPress={() =>
-                setCompactExpanded((current) => pressTierPill(current))
-              }
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 3,
-                paddingVertical: 5,
-                paddingHorizontal: 8,
-                borderRadius: 999,
-                borderWidth: 1,
-                borderColor: theme.colors.border,
-                backgroundColor: theme.colors.surface2,
-              }}
-            >
-              <Icon name="Eye" size={11} color={theme.colors.foregroundMuted} />
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>
-                {tierControlOptions(tier).find((item) => item.selected)?.label ?? "Here"}
-              </Text>
-              <Icon name="ChevronDown" size={11} color={theme.colors.foregroundMuted} />
-            </Pressable>
+
           </View>
         </>
       ) : followingLayout === "ultra" ? (
@@ -531,65 +522,6 @@ export function FollowedAgentsFooter({
         </View>
       ) : (
         <>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <View style={{ flex: 1 }} />
-        <View
-          style={{
-            flexDirection: "row",
-            padding: 2,
-            borderRadius: 999,
-            backgroundColor: theme.colors.surface2,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
-          }}
-        >
-          {tierControlOptions(tier).map((item) => {
-            const active = item.selected;
-            const option = item.tier;
-            return (
-              <Pressable
-                key={option}
-                onPress={() => setTier(option)}
-                style={{
-                  paddingVertical: 3,
-                  paddingHorizontal: 8,
-                  borderRadius: 999,
-                  backgroundColor: active ? theme.colors.foreground : "transparent",
-                }}
-              >
-                <Text
-                  style={{
-                    color: active ? theme.colors.surface0 : theme.colors.foregroundMuted,
-                    fontSize: textStyles(theme).sizes.small,
-                    fontWeight: active ? "700" : "500",
-                  }}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {compactExpanded ? (
-          <Pressable
-            accessibilityLabel="Collapse to compact Following row"
-            onPress={() => setCompactExpanded(false)}
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: theme.colors.border,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Icon name="ChevronUp" size={12} color={theme.colors.foregroundMuted} />
-          </Pressable>
-        ) : null}
-      </View>
-
-
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}

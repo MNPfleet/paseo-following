@@ -1,61 +1,101 @@
 import type { PluginChatFooterItemProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { useCallback, useSyncExternalStore } from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import type { AliasAgent } from "../shared/resolve";
-import { followingHeaderView } from "./following-row-model";
-import { getSelectedTargets, subscribeSelectedTarget } from "./target-selection";
+import type { FollowingTier } from "../shared/settings";
+import { healthCountsFor, healthSegments } from "./following-row-model";
+import { tierControlOptions } from "./footer-model";
 import { textStyles } from "./text-styles";
 
-function useSelectedTargets(agentId: string) {
-  return useSyncExternalStore(
-    useCallback((listener: () => void) => subscribeSelectedTarget(agentId, listener), [agentId]),
-    useCallback(() => getSelectedTargets(agentId), [agentId]),
-    useCallback(() => getSelectedTargets(agentId), [agentId]),
-  );
+function healthColor(
+  kind: "idle" | "busy" | "issues",
+  theme: PluginChatFooterItemProps["theme"],
+): string {
+  if (kind === "idle") return theme.colors.statusSuccess;
+  if (kind === "busy") return theme.colors.accent;
+  return theme.colors.statusDanger;
 }
 
-export function FollowingHeaderLine({
-  agentId,
+export function FollowingHealthLine({
   agents,
-  activityAgentId,
-  onReset,
+  tier,
+  onTierPress,
   theme,
 }: {
-  agentId: string;
   agents: readonly AliasAgent[];
-  activityAgentId: string | null;
-  onReset(): void;
+  tier: FollowingTier;
+  onTierPress(tier: FollowingTier): void;
   theme: PluginChatFooterItemProps["theme"];
 }) {
-  const targets = useSelectedTargets(agentId);
-  const view = followingHeaderView({
-    state: { activityAgentId },
-    targets,
-    agents,
-    now: new Date(),
-  });
+  const segments = healthSegments(healthCountsFor(agents));
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Reset Following header to current target"
-      onPress={onReset}
-      style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 18 }}
+    <View
+      style={{
+        minHeight: 24,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+      }}
     >
-      <Icon
-        name={view.icon}
-        size={11}
-        color={view.muted ? theme.colors.foregroundMuted : theme.colors.foreground}
-      />
-      <Text
-        numberOfLines={1}
+      <View
         style={{
-          color: view.muted ? theme.colors.foregroundMuted : theme.colors.foreground,
-          fontSize: textStyles(theme).sizes.caption,
+          flex: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          flexWrap: "wrap",
         }}
       >
-        {view.text}
-      </Text>
-    </Pressable>
+        {segments.map((segment) => (
+          <View key={segment.kind} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+            <View
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: 4,
+                backgroundColor: healthColor(segment.kind, theme),
+              }}
+            />
+            <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.caption }}>
+              {segment.label}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          padding: 2,
+          borderRadius: 999,
+          backgroundColor: theme.colors.surface2,
+          borderWidth: 1,
+          borderColor: theme.colors.border,
+        }}
+      >
+        {tierControlOptions(tier).map((item) => (
+          <Pressable
+            key={item.tier}
+            onPress={() => onTierPress(item.tier)}
+            style={{
+              paddingVertical: 3,
+              paddingHorizontal: 7,
+              borderRadius: 999,
+              backgroundColor: item.selected ? theme.colors.foreground : "transparent",
+            }}
+          >
+            <Text
+              style={{
+                color: item.selected ? theme.colors.surface0 : theme.colors.foregroundMuted,
+                fontSize: textStyles(theme).sizes.small,
+                fontWeight: item.selected ? "700" : "500",
+              }}
+            >
+              {item.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
   );
 }

@@ -2,11 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { agent } from "../test/agents";
 import {
-  activityPhrase,
-  followingHeaderView,
+  healthCountsFor,
+  healthSegments,
   followingSegmentModel,
-  tapAgentHeader,
-  tapHeaderLine,
+  tierPressState,
   liveActivityLine,
   liveAvatarWindow,
   tapFollowingAdd,
@@ -62,40 +61,40 @@ test("tap mapping: agents open cards, add opens the sheet, live line expands/col
   assert.deepEqual(tapLiveLine(true), { kind: "collapse" });
 });
 
-test("the Following header defaults to the target, then shows tapped activity, then resets", () => {
+test("health counts follow the tier's agents into idle, busy, and issues", () => {
   const agents = [
-    agent("a1", { title: "Ellis", status: "idle", lastUserMessageAt: "2026-01-01T01:38:00Z" }),
-    agent("a2", { title: "Builder", status: "running", lastUserMessageAt: "2026-01-01T01:56:00Z" }),
+    agent("a1", { status: "idle" }),
+    agent("a2", { status: "running" }),
+    agent("a3", { status: "idle", requiresAttention: true }),
+    agent("a4", { status: "closed" }),
+    agent("a5", { status: "error" }),
   ];
-  let state = tapHeaderLine();
-  assert.deepEqual(
-    followingHeaderView({ state, targets: [{ name: "Ellis" }], agents, now: new Date("2026-01-01T02:00:00Z") }),
-    { icon: "ArrowRight", text: "Ellis", muted: false, agentId: null },
-  );
-  assert.equal(
-    followingHeaderView({ state, targets: [], agents, now: new Date("2026-01-01T02:00:00Z") }).text,
-    "No target",
-  );
-  assert.equal(
-    followingHeaderView({ state, targets: [], agents, now: new Date("2026-01-01T02:00:00Z") }).muted,
-    true,
-  );
-
-  state = tapAgentHeader(state, "a1");
-  assert.deepEqual(
-    followingHeaderView({ state, targets: [{ name: "Ellis" }], agents, now: new Date("2026-01-01T02:00:00Z") }),
-    { icon: "Clock", text: "Idle · 22m", muted: false, agentId: "a1" },
-  );
-
-  state = tapHeaderLine();
-  assert.equal(state.activityAgentId, null);
+  assert.deepEqual(healthCountsFor(agents), { idle: 1, busy: 1, issues: 3 });
+  assert.deepEqual(healthCountsFor(agents.slice(0, 1)), { idle: 1, busy: 0, issues: 0 });
 });
 
-test("activity phrases map every status honestly", () => {
-  assert.equal(activityPhrase({ status: "idle" }), "Idle");
-  assert.equal(activityPhrase({ status: "running" }), "Busy");
-  assert.equal(activityPhrase({ status: "initializing" }), "Busy");
-  assert.equal(activityPhrase({ status: "idle", requiresAttention: true }), "Needs attention");
-  assert.equal(activityPhrase({ status: "closed" }), "Unreachable");
-  assert.equal(activityPhrase({ status: "error" }), "Error");
+test("health segments omit zero categories and only show issues above zero", () => {
+  assert.deepEqual(healthSegments({ idle: 2, busy: 0, issues: 0 }), [
+    { kind: "idle", count: 2, label: "2 idle" },
+  ]);
+  assert.deepEqual(healthSegments({ idle: 0, busy: 1, issues: 0 }), [
+    { kind: "busy", count: 1, label: "1 busy" },
+  ]);
+  assert.deepEqual(healthSegments({ idle: 0, busy: 0, issues: 0 }), []);
+  assert.equal(healthSegments({ idle: 0, busy: 0, issues: 2 })[0].kind, "issues");
+});
+
+test("tapping the active tier collapses the expanded Detailed row", () => {
+  assert.deepEqual(
+    tierPressState({ setting: "compact", currentTier: "here", pressedTier: "here", expanded: true }),
+    { tier: "here", expanded: false },
+  );
+  assert.deepEqual(
+    tierPressState({ setting: "compact", currentTier: "here", pressedTier: "main", expanded: true }),
+    { tier: "main", expanded: true },
+  );
+  assert.deepEqual(
+    tierPressState({ setting: "detailed", currentTier: "here", pressedTier: "here", expanded: false }),
+    { tier: "here", expanded: false },
+  );
 });
