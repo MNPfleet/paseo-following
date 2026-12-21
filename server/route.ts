@@ -48,7 +48,7 @@ function errorMessage(error: unknown): string {
 }
 
 function receiptIdFor(recordId: string): string {
-  return `to-router-${recordId}`;
+  return `paseo-following-${recordId}`;
 }
 
 export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<RouteResult> {
@@ -166,7 +166,7 @@ export async function handleRoute(input: RouteInput, deps: RouteDeps): Promise<R
       });
       receiptAppended = true;
     } catch (receiptError) {
-      console.error("[to-router] failed to append receipt", receiptError);
+      console.error("[paseo-following] failed to append receipt", receiptError);
     }
 
     return {

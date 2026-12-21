@@ -11,7 +11,7 @@ import { readRoutingRecords, resolveRoutingLogPath } from "./store";
 type Handler = (input: unknown, context: PluginHandlerContext) => Promise<unknown>;
 
 test("entry wires the real SDK list/send/timeline calls into the route handler", async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "to-router-entry-"));
+  const dir = await mkdtemp(path.join(os.tmpdir(), "paseo-following-entry-"));
   const previousHome = process.env.PASEO_HOME;
   process.env.PASEO_HOME = dir;
   try {
@@ -100,7 +100,7 @@ test("entry wires the real SDK list/send/timeline calls into the route handler",
       data: { state: string; targetAgentId: string; bodyStored: boolean };
     };
     assert.equal(receipt.type, "plugin");
-    assert.equal(receipt.id, `to-router-${outcome.recordId}`);
+    assert.equal(receipt.id, `paseo-following-${outcome.recordId}`);
     assert.equal(receipt.kind, "to-route-receipt");
     assert.equal(receipt.version, 1);
     assert.equal(receipt.data.state, "queued");

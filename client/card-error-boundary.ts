@@ -20,7 +20,7 @@ export class CardErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: unknown): void {
     // The plugin client API exposes no logger, so keep the failure visible in devtools.
-    console.error("[to-router] card render failed", error);
+    console.error("[paseo-following] card render failed", error);
   }
 
   componentDidUpdate(previous: Props): void {

@@ -104,7 +104,7 @@ export async function renderSpeechWav(
   modelPath: string,
   options: RenderSpeechOptions = {},
 ): Promise<Buffer> {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "to-router-speech-"));
+  const directory = await mkdtemp(path.join(os.tmpdir(), "paseo-following-speech-"));
   const outputPath = path.join(directory, "speech.wav");
   try {
     await runPiper(

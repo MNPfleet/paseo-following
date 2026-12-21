@@ -11,5 +11,5 @@
   </g>
   <text x="72" y="132" fill="#f3f4f6" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="56" font-weight="700">Paseo Following</text>
   <text x="72" y="180" fill="#9ca3af" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="24">Mobile-first following and routing for Paseo agents.</text>
-  <text x="72" y="222" fill="#6b7280" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18">Plugin id: to-router</text>
+  <text x="72" y="222" fill="#6b7280" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18">Plugin id: paseo-following</text>
 </svg>

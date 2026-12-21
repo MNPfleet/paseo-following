@@ -34,7 +34,7 @@ export function resolveRoutingLogPath(
   env: NodeJS.ProcessEnv = process.env,
   homeDir: string = os.homedir(),
 ): string {
-  return path.join(resolvePaseoHome(env, homeDir), "plugin-data", "to-router", "routing-records.jsonl");
+  return path.join(resolvePaseoHome(env, homeDir), "plugin-data", "paseo-following", "routing-records.jsonl");
 }
 
 export async function appendRoutingRecord(filePath: string, record: RoutingRecord): Promise<void> {

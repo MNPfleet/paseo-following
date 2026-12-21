@@ -273,7 +273,7 @@ export class TimelineStore {
         );
         if (this.debug) {
           console.debug(
-            `[to-router] timeline ${agentId} read #${record.metrics.refetchCount}: ${entries.length} entries in ${record.metrics.lastReadDurationMs}ms`,
+            `[paseo-following] timeline ${agentId} read #${record.metrics.refetchCount}: ${entries.length} entries in ${record.metrics.lastReadDurationMs}ms`,
           );
         }
         if (record.snapshot.epoch !== epoch) return;

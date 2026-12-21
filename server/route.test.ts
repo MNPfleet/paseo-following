@@ -86,7 +86,7 @@ test("routes with queued delivery, persists record, and appends receipt", async 
   assert.equal(records[1].targetAgentId, "a1");
   assert.equal(receipts.length, 1);
   assert.equal(receipts[0].agentId, "me");
-  assert.equal(receipts[0].id, "to-router-rec1");
+  assert.equal(receipts[0].id, "paseo-following-rec1");
   assert.equal(receipts[0].data.state, "queued");
   assert.equal(receipts[0].data.bodyStored, true);
   assert.equal(receipts[0].data.targetAgentId, "a1");
@@ -277,11 +277,11 @@ test("a message over the limit is refused, never truncated", async () => {
 });
 
 test("store appends JSONL, resolves PASEO_HOME, and reads the latest record per id", async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), "to-router-test-"));
+  const dir = await mkdtemp(path.join(os.tmpdir(), "paseo-following-test-"));
   try {
     const logPath = resolveRoutingLogPath({ PASEO_HOME: dir }, "/home/unused");
-    assert.equal(logPath, path.join(dir, "plugin-data", "to-router", "routing-records.jsonl"));
-    assert.equal(resolveRoutingLogPath({}, "/home/u"), "/home/u/.paseo/plugin-data/to-router/routing-records.jsonl");
+    assert.equal(logPath, path.join(dir, "plugin-data", "paseo-following", "routing-records.jsonl"));
+    assert.equal(resolveRoutingLogPath({}, "/home/u"), "/home/u/.paseo/plugin-data/paseo-following/routing-records.jsonl");
 
     const pending = record({ id: "r1", deliveryState: "pending", error: null });
     const outcome = record({ id: "r1", deliveryState: "queued", error: null });

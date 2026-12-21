@@ -2,7 +2,7 @@
 
 ![Paseo Following](assets/banner.svg)
 
-Mobile-first following and routing for Paseo agents. Internal plugin id: `to-router`.
+Mobile-first following and routing for Paseo agents. Internal plugin id: `paseo-following`.
 
 ## Why
 
@@ -26,6 +26,8 @@ Several ideas can run in parallel. Each agent keeps its own workspace and contex
 ## Screenshots
 
 ![Following row](assets/interface-following.png)
+
+![Agent card](assets/interface-card.png)
 
 ## Quick start
 
@@ -87,7 +89,7 @@ Everything runs locally in the Paseo client and daemon. The plugin makes no exte
 
 It is read-only toward other agents' timelines: it reads timelines through Paseo subscriptions, and only messages you explicitly submit are sent, through Paseo, to the addressed agents.
 
-Routing records live under the Paseo plugin data directory at `$PASEO_HOME/plugin-data/to-router` (default `~/.paseo`). Settings live in Paseo's host-scoped settings document. Timeline and annotation caches are in memory and bounded. Read-aloud runs piper locally on the host and plays the WAV through Paseo.
+Routing records live under the Paseo plugin data directory at `$PASEO_HOME/plugin-data/paseo-following` (default `~/.paseo`). Settings live in Paseo's host-scoped settings document. Timeline and annotation caches are in memory and bounded. Read-aloud runs piper locally on the host and plays the WAV through Paseo.
 
 Piper is optional. It is found on `PATH` or `PIPER_BIN`; voices come from `PIPER_VOICES_DIR`, `~/.piper-voices`, or `~/.local/share/piper/voices`.
 
@@ -105,7 +107,7 @@ CI runs typecheck and the full test suite on GitHub Actions.
 <summary>Layout</summary>
 
 ```text
-paseo-plugin.json        plugin manifest (id: to-router)
+paseo-plugin.json        plugin manifest (id: paseo-following)
 index.client.tsx         client contributions
 index.server.ts          server contributions
 shared/                  contracts, settings, resolution, receipts, text helpers

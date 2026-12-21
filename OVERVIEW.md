@@ -35,7 +35,7 @@ Settings cover:
 
 ## Capabilities, settings, data access and limitations
 
-The plugin makes no external network calls and collects no telemetry. It reads agent and workspace state from Paseo, reads timeline entries for followed agents, and stores settings through Paseo's host-scoped plugin settings. Routing records live under the Paseo plugin data directory (`$PASEO_HOME/plugin-data/to-router`).
+The plugin makes no external network calls and collects no telemetry. It reads agent and workspace state from Paseo, reads timeline entries for followed agents, and stores settings through Paseo's host-scoped plugin settings. Routing records live under the Paseo plugin data directory (`$PASEO_HOME/plugin-data/paseo-following`).
 
 When you submit a message, Paseo delivers it to the addressed agent; that agent's provider may then handle the prompt according to your Paseo provider configuration. Nothing is broadcast, and no shared transcript is sent to agents.
 
