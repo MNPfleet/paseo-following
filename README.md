@@ -25,6 +25,10 @@ Several ideas can run in parallel. Each agent keeps its own workspace and contex
 
 ## Screenshots
 
+![Following row and agent card in Paseo](assets/interface-card.png)
+
+Illustrative preview with invented data:
+
 ![Recreated Following row and agent card](assets/ui-preview.png)
 
 Regenerate the preview with the installed Chromium/Chrome binary:
