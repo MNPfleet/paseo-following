@@ -17,7 +17,6 @@ export type AgentTapEvent =
 
 export type AgentTapAction =
   | { kind: "open-card"; agentId: string }
-  | { kind: "close-card"; agentId: string }
   | { kind: "open-session"; agentId: string }
   | { kind: "add-card"; agentId: string };
 
@@ -34,10 +33,7 @@ export function agentTapReducer(
     ) {
       return {
         state: INITIAL_AGENT_TAP,
-        actions: [
-          { kind: "open-session", agentId: event.agentId },
-          { kind: "close-card", agentId: event.agentId },
-        ],
+        actions: [{ kind: "open-session", agentId: event.agentId }],
       };
     }
     // Optimistic: the card opens on the first tap; the window only decides
@@ -57,4 +53,24 @@ export function agentTapReducer(
     state: INITIAL_AGENT_TAP,
     actions: [{ kind: "add-card", agentId: event.agentId }],
   };
+}
+
+export const LONG_PRESS_SUPPRESSION_MS = 250;
+export type TapSuppression = Readonly<Record<string, number>>;
+
+export function isTapSuppressed(
+  suppression: TapSuppression,
+  agentId: string,
+  now: number,
+): boolean {
+  return (suppression[agentId] ?? 0) > now;
+}
+
+export function suppressTarget(
+  suppression: TapSuppression,
+  agentId: string,
+  now: number,
+  ms = LONG_PRESS_SUPPRESSION_MS,
+): TapSuppression {
+  return { ...suppression, [agentId]: now + ms };
 }

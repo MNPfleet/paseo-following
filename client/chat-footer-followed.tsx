@@ -35,6 +35,7 @@ import {
 } from "./footer-model";
 import { footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
+import { CardErrorBoundary } from "./card-error-boundary";
 import { FollowedAgentChip } from "./followed-agent-chip";
 import { FollowingHealthLine, FollowingTierControl } from "./following-header-line";
 import {
@@ -49,7 +50,13 @@ import {
   toggleWorkspaceSelection,
 } from "./send-sheet-model";
 import { followingRowLayout } from "./following-tier-control";
-import { agentTapReducer, INITIAL_AGENT_TAP, type AgentTapAction } from "./agent-tap";
+import {
+  agentTapReducer,
+  INITIAL_AGENT_TAP,
+  isTapSuppressed,
+  suppressTarget,
+  type AgentTapAction,
+} from "./agent-tap";
 import { SEND_SHEET_TITLE, shouldMountSheet } from "./sheet-state";
 import { setSelectedTarget } from "./target-selection";
 import {
@@ -384,24 +391,23 @@ export function FollowedAgentsFooter({
 
   const agentTapState = useRef(INITIAL_AGENT_TAP);
   const agentTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const suppressTapUntil = useRef(0);
+  const suppressTapUntil = useRef<Record<string, number>>({});
 
   const runAgentTapActions = useCallback(
     (actions: readonly AgentTapAction[]) => {
       for (const action of actions) {
         if (action.kind === "open-card") openChip(action.agentId);
-        else if (action.kind === "close-card") closeCard(action.agentId);
         else if (action.kind === "open-session") {
           void openExternalUrl(receiptDeepLink(host.id, action.agentId));
         } else addChip(action.agentId);
       }
     },
-    [openChip, closeCard, addChip, host.id],
+    [openChip, addChip, host.id],
   );
 
   const handleAgentTap = useCallback(
     (targetId: string) => {
-      if (Date.now() < suppressTapUntil.current) return;
+      if (isTapSuppressed(suppressTapUntil.current, targetId, Date.now())) return;
       const result = agentTapReducer(agentTapState.current, {
         type: "tap",
         agentId: targetId,
@@ -433,7 +439,7 @@ export function FollowedAgentsFooter({
 
   const handleAgentLongPress = useCallback(
     (targetId: string) => {
-      suppressTapUntil.current = Date.now() + 500;
+      suppressTapUntil.current = suppressTarget(suppressTapUntil.current, targetId, Date.now());
       if (agentTapTimer.current) {
         clearTimeout(agentTapTimer.current);
         agentTapTimer.current = null;
@@ -765,8 +771,17 @@ export function FollowedAgentsFooter({
       ) : null}
 
       {expandedAgentIds.map((expandedAgentId) => (
+        <CardErrorBoundary
+          key={expandedAgentId}
+          agentId={expandedAgentId}
+          agentName={
+            agents.find((entry) => entry.id === expandedAgentId)?.title?.trim() ||
+            expandedAgentId
+          }
+          theme={theme}
+          onClose={() => closeCard(expandedAgentId)}
+        >
             <FollowedAgentCard
-              key={expandedAgentId}
               agentId={expandedAgentId}
               fromAgentId={agentId}
               hostId={host.id}
@@ -782,7 +797,8 @@ export function FollowedAgentsFooter({
               fullViewMode={fullViewMode}
               idleTimeoutMs={idleTimeoutMs}
             />
-          ))}
+        </CardErrorBoundary>
+      ))}
 
       {shouldMountSheet(sheetOpen) ? (
       <Modal open onOpenChange={setSheetOpen} title={SEND_SHEET_TITLE}>

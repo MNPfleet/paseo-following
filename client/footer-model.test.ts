@@ -12,6 +12,7 @@ import {
   hasUnreadReply,
   latestAgentReplyTimestamp,
   longPressChip,
+  cardFallbackState,
   mapAgentStatus,
   compactChipWindow,
   visibleFollowingAgents,
@@ -265,4 +266,19 @@ test("open agent chips are hidden by default and filled on request", () => {
   );
   assert.equal(compactChipWindow(visibleFollowingAgents(agents, ["a1"], "hidden")).visible.length, 1);
   assert.equal(compactChipWindow(visibleFollowingAgents(agents, ["a1"], "filled")).visible.length, 2);
+});
+
+test("a card render failure has a visible named fallback", () => {
+  assert.deepEqual(cardFallbackState("Ellis"), {
+    agentName: "Ellis",
+    message: "Could not render card",
+  });
+  assert.equal(cardFallbackState(null).agentName, "Agent");
+});
+
+test("opening the same agent again is idempotent, never a close", () => {
+  const once = pressChip({ expandedAgentIds: [] }, "a1");
+  const twice = pressChip(once, "a1");
+  assert.deepEqual(twice.expandedAgentIds, ["a1"]);
+  assert.equal(twice, once);
 });

@@ -333,3 +333,17 @@ export function fullViewMessage(
   }
   return null;
 }
+
+export interface CardFallbackState {
+  agentName: string;
+  message: string;
+}
+
+/** The visible fallback when a card's own render throws. */
+export function cardFallbackState(agentName: string | null | undefined): CardFallbackState {
+  const name = agentName?.trim();
+  return {
+    agentName: name && name.length > 0 ? name : "Agent",
+    message: "Could not render card",
+  };
+}
