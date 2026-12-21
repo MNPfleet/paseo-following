@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { agent } from "../test/agents";
 import {
   healthCountsFor,
+  shouldShowHealthLine,
   healthSegments,
   followingSegmentModel,
   tierPressState,
@@ -97,4 +98,11 @@ test("tapping the active tier collapses the expanded Detailed row", () => {
     tierPressState({ setting: "detailed", currentTier: "here", pressedTier: "here", expanded: false }),
     { tier: "here", expanded: false },
   );
+});
+
+test("the health line belongs only to the Detailed style", () => {
+  assert.equal(shouldShowHealthLine("detailed"), true);
+  assert.equal(shouldShowHealthLine("compact"), false);
+  assert.equal(shouldShowHealthLine("ultra"), false);
+  assert.equal(shouldShowHealthLine("live"), false);
 });

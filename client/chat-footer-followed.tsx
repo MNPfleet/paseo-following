@@ -35,7 +35,7 @@ import {
 import { footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
 import { FollowedAgentChip } from "./followed-agent-chip";
-import { FollowingHealthLine } from "./following-header-line";
+import { FollowingHealthLine, FollowingTierControl } from "./following-header-line";
 import {
   broadcastResults,
   toggleSelection,
@@ -58,6 +58,7 @@ import {
 import { formatRelativeTime } from "./picker-model";
 import {
   followingSegmentModel,
+  shouldShowHealthLine,
   tierPressState,
   liveActivityLine,
   liveAvatarWindow,
@@ -320,12 +321,14 @@ export function FollowedAgentsFooter({
         overflow: "hidden",
       }}
     >
-      <FollowingHealthLine
-        agents={tierAgents}
-        tier={tier}
-        onTierPress={handleTierPress}
-        theme={theme}
-      />
+      {shouldShowHealthLine(followingRowStyle) ? (
+        <FollowingHealthLine
+          agents={tierAgents}
+          tier={tier}
+          onTierPress={handleTierPress}
+          theme={theme}
+        />
+      ) : null}
       {followingLayout === "compact" ? (
         <>
           <View style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -384,7 +387,26 @@ export function FollowedAgentsFooter({
                 <Text style={{ color: theme.colors.foregroundMuted }}>+</Text>
               </Pressable>
             </ScrollView>
-
+            <Pressable
+              onPress={() => setCompactExpanded((current) => !current)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 3,
+                paddingVertical: 5,
+                paddingHorizontal: 8,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surface2,
+              }}
+            >
+              <Icon name="Eye" size={11} color={theme.colors.foregroundMuted} />
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>
+                {tierControlOptions(tier).find((item) => item.selected)?.label ?? "Here"}
+              </Text>
+              <Icon name="ChevronDown" size={11} color={theme.colors.foregroundMuted} />
+            </Pressable>
           </View>
         </>
       ) : followingLayout === "ultra" ? (
@@ -522,6 +544,11 @@ export function FollowedAgentsFooter({
         </View>
       ) : (
         <>
+          {followingRowStyle !== "detailed" ? (
+            <View style={{ alignItems: "flex-end" }}>
+              <FollowingTierControl tier={tier} onTierPress={handleTierPress} theme={theme} />
+            </View>
+          ) : null}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}

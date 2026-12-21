@@ -148,3 +148,8 @@ export function tierPressState(input: {
   }
   return { tier: input.pressedTier, expanded: input.expanded };
 }
+
+/** Only the Detailed style owns the health line; an expanded Compact row does not. */
+export function shouldShowHealthLine(setting: "compact" | "detailed" | "ultra" | "live"): boolean {
+  return setting === "detailed";
+}

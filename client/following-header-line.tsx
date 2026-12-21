@@ -16,6 +16,53 @@ function healthColor(
   return theme.colors.statusDanger;
 }
 
+export function FollowingTierControl({
+  tier,
+  onTierPress,
+  theme,
+}: {
+  tier: FollowingTier;
+  onTierPress(tier: FollowingTier): void;
+  theme: PluginChatFooterItemProps["theme"];
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        padding: 2,
+        borderRadius: 999,
+        backgroundColor: theme.colors.surface2,
+        borderWidth: 1,
+        borderColor: theme.colors.border,
+      }}
+    >
+      {tierControlOptions(tier).map((item) => (
+        <Pressable
+          key={item.tier}
+          onPress={() => onTierPress(item.tier)}
+          style={{
+            paddingVertical: 3,
+            paddingHorizontal: 7,
+            borderRadius: 999,
+            backgroundColor: item.selected ? theme.colors.foreground : "transparent",
+          }}
+        >
+          <Text
+            style={{
+              color: item.selected ? theme.colors.surface0 : theme.colors.foregroundMuted,
+              fontSize: textStyles(theme).sizes.small,
+              fontWeight: item.selected ? "700" : "500",
+            }}
+          >
+            {item.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function FollowingHealthLine({
   agents,
   tier,
@@ -62,40 +109,7 @@ export function FollowingHealthLine({
           </View>
         ))}
       </View>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          padding: 2,
-          borderRadius: 999,
-          backgroundColor: theme.colors.surface2,
-          borderWidth: 1,
-          borderColor: theme.colors.border,
-        }}
-      >
-        {tierControlOptions(tier).map((item) => (
-          <Pressable
-            key={item.tier}
-            onPress={() => onTierPress(item.tier)}
-            style={{
-              paddingVertical: 3,
-              paddingHorizontal: 7,
-              borderRadius: 999,
-              backgroundColor: item.selected ? theme.colors.foreground : "transparent",
-            }}
-          >
-            <Text
-              style={{
-                color: item.selected ? theme.colors.surface0 : theme.colors.foregroundMuted,
-                fontSize: textStyles(theme).sizes.small,
-                fontWeight: item.selected ? "700" : "500",
-              }}
-            >
-              {item.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <FollowingTierControl tier={tier} onTierPress={onTierPress} theme={theme} />
     </View>
   );
 }
