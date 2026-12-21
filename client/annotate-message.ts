@@ -1,5 +1,3 @@
-import { stripFencedCode, stripInlineMarkdown } from "../shared/text";
-
 export type AnnotationType = "key_point" | "decision" | "question";
 
 export interface AnnotationSpan {
@@ -58,16 +56,6 @@ function trimRange(text: string, range: Range): Range {
   while (start < end && /\s/.test(text[start])) start += 1;
   while (end > start && /\s/.test(text[end - 1])) end -= 1;
   return { start, end };
-}
-
-/** The exact plain text the Skim view displays. */
-export function normalizeAnnotationText(text: string): string {
-  return stripFencedCode(text)
-    .split("\n")
-    .map((line) => stripInlineMarkdown(line).replace(/[ \t]+/g, " ").trimEnd())
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 function lineRanges(text: string): Range[] {
@@ -170,22 +158,13 @@ function valid(text: string, span: AnnotationSpan): boolean {
   );
 }
 
-/**
- * Deterministic clause-level highlighter over normalized plain text. It only
- * returns exact substrings of the displayed text and an empty list when nothing
- * stands out.
- */
-export function annotateMessage(raw: string): AnnotationSpan[] {
-  return annotatePlainText(normalizeAnnotationText(raw));
-}
-
 /** Attention spans over already-normalized plain text (offsets are exact). */
 export function annotatePlainText(text: string): AnnotationSpan[] {
   if (!text.trim()) return [];
   const candidates: AnnotationSpan[] = [];
 
   for (const line of lineRanges(text)) {
-    sentenceRanges(text, line).forEach((sentence, index) => {
+    sentenceRanges(text, line).forEach((sentence) => {
       const value = text.slice(sentence.start, sentence.end);
       if (!value.trim()) return;
       const types: AnnotationType[] = [];
@@ -236,6 +215,7 @@ export function annotatePlainText(text: string): AnnotationSpan[] {
       previous &&
       previous.type === span.type &&
       span.start <= previous.end + 1 &&
+      span.end - previous.start <= MAX_SPAN_CHARS &&
       !text.slice(previous.end, span.start).includes("\n")
     ) {
       previous.end = Math.max(previous.end, span.end);
@@ -245,39 +225,4 @@ export function annotatePlainText(text: string): AnnotationSpan[] {
     }
   }
   return merged.slice(0, MAX_SPANS);
-}
-
-export interface AnnotatedSegment {
-  start: number;
-  end: number;
-  text: string;
-  type: AnnotationType | null;
-  dimmed: boolean;
-}
-
-/** Splits normalized text into highlighted and dimmed pieces for Skim. */
-export function buildAnnotatedSegments(
-  text: string,
-  spans: readonly AnnotationSpan[],
-): AnnotatedSegment[] {
-  const validSpans = spans.filter((span) => valid(text, span)).sort((a, b) => a.start - b.start);
-  const segments: AnnotatedSegment[] = [];
-
-  for (const line of lineRanges(text)) {
-    const lineSpans = validSpans.filter((span) => span.start < line.end && span.end > line.start);
-    const lineHasHighlight = lineSpans.length > 0;
-    const push = (from: number, to: number, type: AnnotationType | null, dimmed: boolean) => {
-      if (to <= from) return;
-      segments.push({ start: from, end: to, text: text.slice(from, to), type, dimmed });
-    };
-    let cursor = line.start;
-    for (const span of lineSpans) {
-      push(cursor, span.start, null, !lineHasHighlight);
-      push(span.start, span.end, span.type, false);
-      cursor = span.end;
-    }
-    push(cursor, line.end, null, !lineHasHighlight);
-    if (line.end < text.length) push(line.end, line.end + 1, null, true);
-  }
-  return segments;
 }

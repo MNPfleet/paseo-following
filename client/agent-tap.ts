@@ -17,6 +17,7 @@ export type AgentTapEvent =
 
 export type AgentTapAction =
   | { kind: "open-card"; agentId: string }
+  | { kind: "close-card"; agentId: string }
   | { kind: "open-session"; agentId: string }
   | { kind: "add-card"; agentId: string };
 
@@ -33,35 +34,27 @@ export function agentTapReducer(
     ) {
       return {
         state: INITIAL_AGENT_TAP,
-        actions: [{ kind: "open-session", agentId: event.agentId }],
+        actions: [
+          { kind: "open-session", agentId: event.agentId },
+          { kind: "close-card", agentId: event.agentId },
+        ],
       };
     }
-    const actions: AgentTapAction[] =
-      state.pendingAgentId !== null
-        ? [{ kind: "open-card", agentId: state.pendingAgentId }]
-        : [];
+    // Optimistic: the card opens on the first tap; the window only decides
+    // whether a second tap upgrades it to the session.
     return {
       state: { pendingAgentId: event.agentId, pendingAt: event.at },
-      actions,
+      actions: [{ kind: "open-card", agentId: event.agentId }],
     };
   }
   if (event.type === "window-elapsed") {
-    if (
-      state.pendingAgentId === null ||
-      state.pendingAt === null ||
-      event.at - state.pendingAt < windowMs
-    ) {
+    if (state.pendingAt === null || event.at - state.pendingAt < windowMs) {
       return { state, actions: [] };
     }
-    return {
-      state: INITIAL_AGENT_TAP,
-      actions: [{ kind: "open-card", agentId: state.pendingAgentId }],
-    };
+    return { state: INITIAL_AGENT_TAP, actions: [] };
   }
-  const actions: AgentTapAction[] =
-    state.pendingAgentId !== null
-      ? [{ kind: "open-card", agentId: state.pendingAgentId }]
-      : [];
-  actions.push({ kind: "add-card", agentId: event.agentId });
-  return { state: INITIAL_AGENT_TAP, actions };
+  return {
+    state: INITIAL_AGENT_TAP,
+    actions: [{ kind: "add-card", agentId: event.agentId }],
+  };
 }

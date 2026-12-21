@@ -9,7 +9,6 @@ import {
   type AliasAgent,
 } from "../shared/resolve";
 import { applySettingsDataAction, lastPickedFor, PickerSettingsSchema, withLastPicked } from "../shared/settings";
-import { annotateMessage, buildAnnotatedSegments } from "./annotate-message";
 import { pressReply, replySucceeded, submitReply } from "./card-reply";
 import { chipDotTone, filterFollowedByTier, hasUnreadReply, longPressChip, pressChip } from "./footer-model";
 import { buildParticipantOptions, buildPickerGroups, groupPickerSections } from "./picker-model";
@@ -132,16 +131,6 @@ test("footer model: two-card rule, unread lighting, pill visibility", () => {
   assert.equal(chipDotTone({ status: "running" }), "working");
   assert.equal(shouldShowToPill(false, 0), true);
   assert.equal(shouldShowToPill(false, 1), false);
-});
-
-test("skim annotation spans and dimming", () => {
-  const text = "This is important.\n\nPlain paragraph.";
-  const spans = annotateMessage(text);
-  assert.ok(spans.length > 0);
-  for (const span of spans) assert.equal(text.slice(span.start, span.end), span.text);
-  const segments = buildAnnotatedSegments(text, spans);
-  assert.equal(segments.map((segment) => segment.text).join(""), text);
-  assert.equal(segments.find((segment) => segment.text.includes("Plain paragraph"))?.dimmed, true);
 });
 
 test("reply state machine", () => {

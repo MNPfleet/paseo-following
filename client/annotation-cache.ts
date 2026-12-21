@@ -1,15 +1,6 @@
-import {
-  annotateMessage,
-  buildAnnotatedSegments,
-  normalizeAnnotationText,
-  type AnnotatedSegment,
-  type AnnotationSpan,
-} from "./annotate-message";
 import { buildSkimMessage, type SkimMessage } from "./skim-message";
 
 const MAX_CACHE_ENTRIES = 200;
-const spans = new Map<string, AnnotationSpan[]>();
-const segments = new Map<string, AnnotatedSegment[]>();
 const skim = new Map<string, SkimMessage>();
 
 export function contentHash(text: string): string {
@@ -43,45 +34,7 @@ function set<T>(cache: Map<string, T>, key: string, value: T): void {
   }
 }
 
-/** Annotates once per message id and content; the same array is reused on later renders. */
-export function annotateCached(messageId: string, text: string): AnnotationSpan[] {
-  const key = annotationCacheKey(messageId, text);
-  const hit = get(spans, key);
-  if (hit) return hit;
-  const result = annotateMessage(normalizeAnnotationText(text));
-  set(spans, key, result);
-  return result;
-}
-
-/** Builds and caches the rendered segments too, so Skim<->Full repaints do no annotation work. */
-export function annotatedSegmentsCached(
-  messageId: string,
-  text: string,
-): AnnotatedSegment[] {
-  const key = annotationCacheKey(messageId, text);
-  const hit = get(segments, key);
-  if (hit) return hit;
-  const shown = normalizeAnnotationText(text);
-  const result = buildAnnotatedSegments(shown, annotateCached(messageId, text));
-  set(segments, key, result);
-  return result;
-}
-
-export function annotationCacheSize(): number {
-  return spans.size;
-}
-
-export function segmentCacheSize(): number {
-  return segments.size;
-}
-
-export function clearAnnotationCache(): void {
-  spans.clear();
-  segments.clear();
-  skim.clear();
-}
-
-/** Structure-first Skim, cached by message id and content hash with the same LRU. */
+/** Structure-first Skim, cached by message id and content hash with an LRU bound. */
 export function skimMessageCached(messageId: string, text: string): SkimMessage {
   const key = annotationCacheKey(messageId, text);
   const hit = get(skim, key);
@@ -93,4 +46,8 @@ export function skimMessageCached(messageId: string, text: string): SkimMessage 
 
 export function skimCacheSize(): number {
   return skim.size;
+}
+
+export function clearAnnotationCache(): void {
+  skim.clear();
 }

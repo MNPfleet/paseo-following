@@ -390,12 +390,13 @@ export function FollowedAgentsFooter({
     (actions: readonly AgentTapAction[]) => {
       for (const action of actions) {
         if (action.kind === "open-card") openChip(action.agentId);
+        else if (action.kind === "close-card") closeCard(action.agentId);
         else if (action.kind === "open-session") {
           void openExternalUrl(receiptDeepLink(host.id, action.agentId));
         } else addChip(action.agentId);
       }
     },
-    [openChip, addChip, host.id],
+    [openChip, closeCard, addChip, host.id],
   );
 
   const handleAgentTap = useCallback(
