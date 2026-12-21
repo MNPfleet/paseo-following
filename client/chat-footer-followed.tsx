@@ -35,6 +35,7 @@ import {
 import { footerMaxHeight } from "./card-layout";
 import { FollowedAgentCard, type PlayAudio } from "./followed-agent-card";
 import { FollowedAgentChip } from "./followed-agent-chip";
+import { FollowingHeaderLine } from "./following-header-line";
 import {
   broadcastResults,
   toggleSelection,
@@ -92,6 +93,7 @@ export function FollowedAgentsFooter({
   const [expandedAgentIds, setExpandedAgentIds] = useState<string[]>([]);
   const [compactExpanded, setCompactExpanded] = useState(false);
   const [liveExpanded, setLiveExpanded] = useState(false);
+  const [activityAgentId, setActivityAgentId] = useState<string | null>(null);
 
   useEffect(() => {
     void Promise.all([
@@ -273,6 +275,7 @@ export function FollowedAgentsFooter({
 
   const openChip = useCallback(
     (targetId: string) => {
+      setActivityAgentId(targetId);
       const next = pressChip({ expandedAgentIds }, targetId);
       updateExpanded(next.expandedAgentIds);
     },
@@ -304,6 +307,13 @@ export function FollowedAgentsFooter({
         overflow: "hidden",
       }}
     >
+      <FollowingHeaderLine
+        agentId={agentId}
+        agents={followingAgents}
+        activityAgentId={activityAgentId}
+        onReset={() => setActivityAgentId(null)}
+        theme={theme}
+      />
       {followingLayout === "compact" ? (
         <>
           <View style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -522,9 +532,7 @@ export function FollowedAgentsFooter({
       ) : (
         <>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.caption, fontWeight: "600", flex: 1 }}>
-          Following
-        </Text>
+        <View style={{ flex: 1 }} />
         <View
           style={{
             flexDirection: "row",

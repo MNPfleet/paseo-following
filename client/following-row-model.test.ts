@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { agent } from "../test/agents";
 import {
+  activityPhrase,
+  followingHeaderView,
   followingSegmentModel,
+  tapAgentHeader,
+  tapHeaderLine,
   liveActivityLine,
   liveAvatarWindow,
   tapFollowingAdd,
@@ -56,4 +60,42 @@ test("tap mapping: agents open cards, add opens the sheet, live line expands/col
   assert.deepEqual(tapFollowingAdd(), { kind: "sheet" });
   assert.deepEqual(tapLiveLine(false), { kind: "expand" });
   assert.deepEqual(tapLiveLine(true), { kind: "collapse" });
+});
+
+test("the Following header defaults to the target, then shows tapped activity, then resets", () => {
+  const agents = [
+    agent("a1", { title: "Ellis", status: "idle", lastUserMessageAt: "2026-01-01T01:38:00Z" }),
+    agent("a2", { title: "Builder", status: "running", lastUserMessageAt: "2026-01-01T01:56:00Z" }),
+  ];
+  let state = tapHeaderLine();
+  assert.deepEqual(
+    followingHeaderView({ state, targets: [{ name: "Ellis" }], agents, now: new Date("2026-01-01T02:00:00Z") }),
+    { icon: "ArrowRight", text: "Ellis", muted: false, agentId: null },
+  );
+  assert.equal(
+    followingHeaderView({ state, targets: [], agents, now: new Date("2026-01-01T02:00:00Z") }).text,
+    "No target",
+  );
+  assert.equal(
+    followingHeaderView({ state, targets: [], agents, now: new Date("2026-01-01T02:00:00Z") }).muted,
+    true,
+  );
+
+  state = tapAgentHeader(state, "a1");
+  assert.deepEqual(
+    followingHeaderView({ state, targets: [{ name: "Ellis" }], agents, now: new Date("2026-01-01T02:00:00Z") }),
+    { icon: "Clock", text: "Idle · 22m", muted: false, agentId: "a1" },
+  );
+
+  state = tapHeaderLine();
+  assert.equal(state.activityAgentId, null);
+});
+
+test("activity phrases map every status honestly", () => {
+  assert.equal(activityPhrase({ status: "idle" }), "Idle");
+  assert.equal(activityPhrase({ status: "running" }), "Busy");
+  assert.equal(activityPhrase({ status: "initializing" }), "Busy");
+  assert.equal(activityPhrase({ status: "idle", requiresAttention: true }), "Needs attention");
+  assert.equal(activityPhrase({ status: "closed" }), "Unreachable");
+  assert.equal(activityPhrase({ status: "error" }), "Error");
 });

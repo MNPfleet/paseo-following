@@ -48,7 +48,7 @@ export interface LiveActivityLine {
   text: string;
 }
 
-function activityPhrase(agent: AliasAgent): string {
+function liveActivityPhrase(agent: AliasAgent): string {
   if (agent.requiresAttention) return "needs attention";
   if (agent.status === "running" || agent.status === "initializing") return "is working";
   if (agent.status === "idle") return "went idle";
@@ -73,7 +73,7 @@ export function liveActivityLine(
   const relative = formatRelativeTime(latest.lastUserMessageAt, now).replace(/ ago$/, "");
   return {
     agentId: latest.id,
-    text: `${name} ${activityPhrase(latest)} · ${relative}`,
+    text: `${name} ${liveActivityPhrase(latest)} · ${relative}`,
   };
 }
 
@@ -93,4 +93,63 @@ export function tapFollowingAdd(): FollowingTap {
 
 export function tapLiveLine(expanded: boolean): FollowingTap {
   return { kind: expanded ? "collapse" : "expand" };
+}
+
+export interface FollowingHeaderState {
+  activityAgentId: string | null;
+}
+
+export const INITIAL_FOLLOWING_HEADER: FollowingHeaderState = { activityAgentId: null };
+
+export function tapAgentHeader(state: FollowingHeaderState, agentId: string): FollowingHeaderState {
+  return { ...state, activityAgentId: agentId };
+}
+
+export function tapHeaderLine(): FollowingHeaderState {
+  return INITIAL_FOLLOWING_HEADER;
+}
+
+export function activityPhrase(agent: {
+  status?: string;
+  requiresAttention?: boolean;
+}): string {
+  if (agent.requiresAttention) return "Needs attention";
+  if (agent.status === "running" || agent.status === "initializing") return "Busy";
+  if (agent.status === "idle") return "Idle";
+  if (agent.status === "closed") return "Unreachable";
+  return "Error";
+}
+
+export interface FollowingHeaderView {
+  icon: "ArrowRight" | "Clock";
+  text: string;
+  muted: boolean;
+  agentId: string | null;
+}
+
+export function followingHeaderView(input: {
+  state: FollowingHeaderState;
+  targets: readonly { name: string }[];
+  agents: readonly AliasAgent[];
+  now: Date;
+}): FollowingHeaderView {
+  const active = input.state.activityAgentId
+    ? input.agents.find((agent) => agent.id === input.state.activityAgentId)
+    : null;
+  if (active) {
+    const relative = formatRelativeTime(active.lastUserMessageAt, input.now).replace(/ ago$/, "");
+    return {
+      icon: "Clock",
+      text: `${activityPhrase(active)} · ${relative}`,
+      muted: false,
+      agentId: active.id,
+    };
+  }
+  const target = input.targets[0];
+  return {
+    icon: "ArrowRight",
+    text: target?.name ?? "No target",
+    muted: !target,
+    agentId: target ? null : null,
+  };
 }
