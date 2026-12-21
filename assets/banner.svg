@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="Paseo Following">
+  <rect width="1200" height="300" fill="#111318"/>
+  <rect x="1" y="1" width="1198" height="298" rx="24" fill="none" stroke="#2a2e38"/>
+  <g transform="translate(920 78)">
+    <circle cx="48" cy="48" r="36" fill="#1b1e26" stroke="#6b7280" stroke-width="3"/>
+    <circle cx="84" cy="48" r="36" fill="#1b1e26" stroke="#9ca3af" stroke-width="3"/>
+    <circle cx="66" cy="82" r="36" fill="#1b1e26" stroke="#4b5563" stroke-width="3"/>
+    <circle cx="48" cy="48" r="9" fill="#22c55e"/>
+    <circle cx="84" cy="48" r="9" fill="#3b82f6"/>
+    <circle cx="66" cy="82" r="9" fill="#f59e0b"/>
+  </g>
+  <text x="72" y="132" fill="#f3f4f6" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="56" font-weight="700">Paseo Following</text>
+  <text x="72" y="180" fill="#9ca3af" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="24">Mobile-first following and routing for Paseo agents.</text>
+  <text x="72" y="222" fill="#6b7280" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18">Plugin id: to-router</text>
+</svg>

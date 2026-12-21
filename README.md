@@ -1,61 +1,66 @@
 # Paseo Following
 
-Mobile-first following and routing for Paseo agents.
+![Paseo Following](assets/banner.svg)
 
-The internal plugin id is `to-router`.
+Mobile-first following and routing for Paseo agents. Internal plugin id: `to-router`.
+
+## Why
+
+Several ideas can run in parallel. Each agent keeps its own workspace and context, and one footer lets you follow, read, reply to, and route between them without broadcasting a shared transcript.
+
+## Features
+
+| Area | What it does |
+| --- | --- |
+| Following row | Four styles: Detailed, Compact, Ultra compression, Live activity. |
+| Tiers | Here (this workspace), Main (pinned agents), Everywhere (all followed). |
+| Cards | Per-agent cards with status, time, title, bounded scrolling middle, and a fixed action row. |
+| Skim | Structure-first plain text: headings, bullets, bold, and code stay strong; prose dims; attention overlays mark issues, decisions, and questions. |
+| Full | Exactly one complete message: the reply to your last message, or the latest agent reply. |
+| Reply | Inline editor that queues a message to that one agent without interrupting it. |
+| Read aloud | Local piper speech played through Paseo. |
+| `/to` | Alias routing with receipts and a durable routing log. |
+| Send to | Multi-select agents, optional message, one queued send per agent, per-agent results. |
+| Settings | Following row, targets, composer, speech, quick replies, and data cleanup. |
+
+## Screenshots
 
 ![Following row](assets/interface-following.png)
 
-## What it does
+## Quick start
 
-Paseo Following gives an agent chat one compact footer for working across several agents at once:
-
-- **Following row** with four styles: **Detailed**, **Compact**, **Ultra compression**, and **Live activity**. The **Here / Main / Everywhere** tiers switch between this workspace, pinned agents only, or every followed agent.
-- **Per-agent cards** with **Skim** and **Full**. Skim keeps the message's markdown structure, lightly dims plain prose, and overlays clause-level attention highlights for risks, decisions, and questions. Full shows exactly one complete message, either the reply to your last message or the newest agent reply.
-- **Inline reply** to the card's agent through Paseo's queued send path.
-- **Local read-aloud** using piper on the host and Paseo's audio playback.
-- **`/to <alias> <message>`** routing with a durable routing log and a receipt in the sender's timeline.
-- **Send to sheet** for selecting several agents, with an optional message sent separately to each selected agent.
-- **Settings** for the Following row, targets, composer, speech, quick replies, and data cleanup.
-
-## Gestures
-
-- Tap an agent chip or avatar: open that agent's card.
-- Double tap an agent chip or avatar: open that agent's session.
-- Long press a second chip: add a second open card (at most two).
-- Double tap the `+` chip: pin or unpin the current session in Main. A single tap opens Send to.
-
-## Requirements
-
-- Paseo 0.21.4 or newer.
-- Mobile-first, for the Paseo app on phones. It also runs on Paseo desktop and web where the same plugin API exists.
-- Optional: piper on the host plus at least one installed voice, for read-aloud. Piper is found on `PATH` or `PIPER_BIN`; voices come from `PIPER_VOICES_DIR`, `~/.piper-voices`, or `~/.local/share/piper/voices`.
-
-## Install
-
-From a checkout:
+Requires Paseo 0.21.4 or newer.
 
 ```bash
 paseo plugin install /absolute/path/to/this/checkout
 ```
 
-The registry submission is tracked at https://github.com/getpaseo/plugins/issues/6542.
-
-## Usage
-
-Route explicitly with an alias:
+Then route from an agent composer:
 
 ```text
 /to <alias> <message>
 ```
 
-The alias matches another agent's title or its `alias` / `name` label, case-insensitively: exact first, then a unique prefix, then a unique substring. The current workspace is searched first, then other workspaces on the same host. The caller is never a target. Ambiguous names list candidates instead of guessing.
+Or tap the **To:** pill and pick a target, then:
 
-The **To:** pill is the quick target entry. It appears when there is no target and the Following row has no other agent chips; once a target is selected it shows `To: <name>` or `To: N agents`. Selecting a target makes `/to <message>` route to it without an alias.
+```text
+/to <message>
+```
 
-Messages are limited to 4000 characters. Longer messages are refused, never truncated.
+## Gestures
+
+| Gesture | Result |
+| --- | --- |
+| Tap an agent chip or avatar | Open that agent's card. |
+| Double tap an agent chip or avatar | Open that agent's session. |
+| Long press a second chip | Add a second open card (maximum two). |
+| Double tap the `+` chip | Pin or unpin the current session in Main. |
+| Tap the `+` chip | Open Send to after the double-tap window. |
 
 ## Settings
+
+<details>
+<summary>Configurable options</summary>
 
 | Setting | Options |
 | --- | --- |
@@ -74,11 +79,17 @@ Messages are limited to 4000 characters. Longer messages are refused, never trun
 | Timeline debug metrics | On / off; logs read counts, sizes, durations |
 | Data | Clear picker recents, last-seen markers, pinned agents, or reset all |
 
+</details>
+
 ## Data and privacy
 
-Everything runs locally in the Paseo client and daemon. The plugin makes no external network calls and collects no telemetry. It is read-only toward other agents' timelines: it reads timelines through Paseo subscriptions, and only the messages you explicitly submit are sent, through Paseo, to the addressed agents.
+Everything runs locally in the Paseo client and daemon. The plugin makes no external network calls and collects no telemetry.
 
-Routing records are stored under the Paseo plugin data directory at `$PASEO_HOME/plugin-data/to-router` (default `~/.paseo`). Plugin settings live in Paseo's host-scoped settings document. Timeline and annotation caches are in memory and bounded. Read-aloud runs piper locally on the host and plays the resulting WAV through Paseo.
+It is read-only toward other agents' timelines: it reads timelines through Paseo subscriptions, and only messages you explicitly submit are sent, through Paseo, to the addressed agents.
+
+Routing records live under the Paseo plugin data directory at `$PASEO_HOME/plugin-data/to-router` (default `~/.paseo`). Settings live in Paseo's host-scoped settings document. Timeline and annotation caches are in memory and bounded. Read-aloud runs piper locally on the host and plays the WAV through Paseo.
+
+Piper is optional. It is found on `PATH` or `PIPER_BIN`; voices come from `PIPER_VOICES_DIR`, `~/.piper-voices`, or `~/.local/share/piper/voices`.
 
 ## Development
 
@@ -88,17 +99,24 @@ npm run typecheck
 npm test
 ```
 
-Tests use Node's test runner through `tsx`. CI runs typecheck and the full suite on GitHub Actions.
+CI runs typecheck and the full test suite on GitHub Actions.
 
-### Layout
+<details>
+<summary>Layout</summary>
 
 ```text
 paseo-plugin.json        plugin manifest (id: to-router)
 index.client.tsx         client contributions
 index.server.ts          server contributions
 shared/                  contracts, settings, resolution, receipts, text helpers
-server/                  routing handler, room-free JSONL log, piper speech
+server/                  routing handler, JSONL log, piper speech
 client/                  Following rows, cards, To pill, Send to sheet, settings
-assets/                  registry interface image
+assets/                  banner and registry interface image
 OVERVIEW.md              registry listing overview
 ```
+
+</details>
+
+---
+
+[Repository](https://github.com/MNPfleet/paseo-following) · [Registry submission](https://github.com/getpaseo/plugins/issues/6542)
