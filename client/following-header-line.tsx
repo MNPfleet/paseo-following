@@ -3,18 +3,12 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { Pressable, Text, View } from "react-native";
 import type { AliasAgent } from "../shared/resolve";
 import type { FollowingTier } from "../shared/settings";
-import { healthCountsFor, healthSegments } from "./following-row-model";
+import {
+  longPressNeedsAttentionLine,
+  needsAttentionSummary,
+} from "./following-row-model";
 import { tierControlOptions } from "./footer-model";
 import { textStyles } from "./text-styles";
-
-function healthColor(
-  kind: "idle" | "busy" | "issues",
-  theme: PluginChatFooterItemProps["theme"],
-): string {
-  if (kind === "idle") return theme.colors.statusSuccess;
-  if (kind === "busy") return theme.colors.accent;
-  return theme.colors.statusDanger;
-}
 
 export function FollowingTierControl({
   tier,
@@ -67,14 +61,16 @@ export function FollowingHealthLine({
   agents,
   tier,
   onTierPress,
+  onOpenAgent,
   theme,
 }: {
   agents: readonly AliasAgent[];
   tier: FollowingTier;
   onTierPress(tier: FollowingTier): void;
+  onOpenAgent(agentId: string): void;
   theme: PluginChatFooterItemProps["theme"];
 }) {
-  const segments = healthSegments(healthCountsFor(agents));
+  const attention = needsAttentionSummary(agents);
   return (
     <View
       style={{
@@ -84,31 +80,38 @@ export function FollowingHealthLine({
         gap: 6,
       }}
     >
-      <View
-        style={{
-          flex: 1,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 8,
-          flexWrap: "wrap",
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={attention.label}
+        onLongPress={() => {
+          const action = longPressNeedsAttentionLine(attention);
+          if (action.kind === "open-card") onOpenAgent(action.agentId);
         }}
+        delayLongPress={450}
+        style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4 }}
       >
-        {segments.map((segment) => (
-          <View key={segment.kind} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-            <View
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: 4,
-                backgroundColor: healthColor(segment.kind, theme),
-              }}
-            />
-            <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.caption }}>
-              {segment.label}
-            </Text>
-          </View>
-        ))}
-      </View>
+        <Icon
+          name={attention.icon}
+          size={11}
+          color={
+            attention.tone === "warning"
+              ? theme.colors.statusWarning
+              : theme.colors.foregroundMuted
+          }
+        />
+        <Text
+          numberOfLines={1}
+          style={{
+            color:
+              attention.tone === "warning"
+                ? theme.colors.statusWarning
+                : theme.colors.foregroundMuted,
+            fontSize: textStyles(theme).sizes.caption,
+          }}
+        >
+          {attention.label}
+        </Text>
+      </Pressable>
       <FollowingTierControl tier={tier} onTierPress={onTierPress} theme={theme} />
     </View>
   );

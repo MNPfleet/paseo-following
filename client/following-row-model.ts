@@ -96,44 +96,53 @@ export function tapLiveLine(expanded: boolean): FollowingTap {
   return { kind: expanded ? "collapse" : "expand" };
 }
 
-export interface HealthCounts {
-  idle: number;
-  busy: number;
-  issues: number;
-}
-
-/** Counts for the agents the selected tier is showing. */
-export function healthCountsFor(agents: readonly AliasAgent[]): HealthCounts {
-  return agents.reduce<HealthCounts>(
-    (counts, agent) => {
-      if (agent.requiresAttention || agent.status === "error" || agent.status === "closed") {
-        counts.issues += 1;
-      } else if (agent.status === "running" || agent.status === "initializing") {
-        counts.busy += 1;
-      } else {
-        counts.idle += 1;
-      }
-      return counts;
-    },
-    { idle: 0, busy: 0, issues: 0 },
-  );
-}
-
-export type HealthKind = "idle" | "busy" | "issues";
-
-export interface HealthSegment {
-  kind: HealthKind;
+export interface NeedsAttentionSummary {
   count: number;
   label: string;
+  tone: "warning" | "muted";
+  icon: "AlertTriangle" | "Check";
+  targetAgentId: string | null;
 }
 
-/** Zero categories disappear; issues only appear when there is at least one. */
-export function healthSegments(counts: HealthCounts): HealthSegment[] {
-  const segments: HealthSegment[] = [];
-  if (counts.idle > 0) segments.push({ kind: "idle", count: counts.idle, label: `${counts.idle} idle` });
-  if (counts.busy > 0) segments.push({ kind: "busy", count: counts.busy, label: `${counts.busy} busy` });
-  if (counts.issues > 0) segments.push({ kind: "issues", count: counts.issues, label: `${counts.issues}` });
-  return segments;
+/** Counts only the tier's requiresAttention agents; the target is the most recent. */
+export function needsAttentionSummary(
+  agents: readonly AliasAgent[],
+): NeedsAttentionSummary {
+  const needing = agents
+    .filter((agent) => agent.requiresAttention === true)
+    .sort(
+      (a, b) =>
+        (Date.parse(b.lastUserMessageAt ?? "") || 0) -
+          (Date.parse(a.lastUserMessageAt ?? "") || 0) ||
+        a.id.localeCompare(b.id),
+    );
+  if (needing.length === 0) {
+    return { count: 0, label: "All clear", tone: "muted", icon: "Check", targetAgentId: null };
+  }
+  return {
+    count: needing.length,
+    label: `${needing.length} need you`,
+    tone: "warning",
+    icon: "AlertTriangle",
+    targetAgentId: needing[0].id,
+  };
+}
+
+export type NeedsAttentionTap =
+  | { kind: "none" }
+  | { kind: "open-card"; agentId: string };
+
+/** A single tap is deliberately inert; only a long press opens a card. */
+export function tapNeedsAttentionLine(): NeedsAttentionTap {
+  return { kind: "none" };
+}
+
+export function longPressNeedsAttentionLine(
+  summary: NeedsAttentionSummary,
+): NeedsAttentionTap {
+  return summary.targetAgentId
+    ? { kind: "open-card", agentId: summary.targetAgentId }
+    : { kind: "none" };
 }
 
 /** Tapping the already-active tier toggles the Detailed expansion in Compact. */

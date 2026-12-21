@@ -326,6 +326,7 @@ export function FollowedAgentsFooter({
           agents={tierAgents}
           tier={tier}
           onTierPress={handleTierPress}
+          onOpenAgent={openChip}
           theme={theme}
         />
       ) : null}

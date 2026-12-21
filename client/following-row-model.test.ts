@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { agent } from "../test/agents";
+import { filterFollowedByTier } from "./footer-model";
 import {
-  healthCountsFor,
   shouldShowHealthLine,
-  healthSegments,
+  needsAttentionSummary,
+  longPressNeedsAttentionLine,
+  tapNeedsAttentionLine,
   followingSegmentModel,
   tierPressState,
   liveActivityLine,
@@ -62,29 +64,6 @@ test("tap mapping: agents open cards, add opens the sheet, live line expands/col
   assert.deepEqual(tapLiveLine(true), { kind: "collapse" });
 });
 
-test("health counts follow the tier's agents into idle, busy, and issues", () => {
-  const agents = [
-    agent("a1", { status: "idle" }),
-    agent("a2", { status: "running" }),
-    agent("a3", { status: "idle", requiresAttention: true }),
-    agent("a4", { status: "closed" }),
-    agent("a5", { status: "error" }),
-  ];
-  assert.deepEqual(healthCountsFor(agents), { idle: 1, busy: 1, issues: 3 });
-  assert.deepEqual(healthCountsFor(agents.slice(0, 1)), { idle: 1, busy: 0, issues: 0 });
-});
-
-test("health segments omit zero categories and only show issues above zero", () => {
-  assert.deepEqual(healthSegments({ idle: 2, busy: 0, issues: 0 }), [
-    { kind: "idle", count: 2, label: "2 idle" },
-  ]);
-  assert.deepEqual(healthSegments({ idle: 0, busy: 1, issues: 0 }), [
-    { kind: "busy", count: 1, label: "1 busy" },
-  ]);
-  assert.deepEqual(healthSegments({ idle: 0, busy: 0, issues: 0 }), []);
-  assert.equal(healthSegments({ idle: 0, busy: 0, issues: 2 })[0].kind, "issues");
-});
-
 test("tapping the active tier collapses the expanded Detailed row", () => {
   assert.deepEqual(
     tierPressState({ setting: "compact", currentTier: "here", pressedTier: "here", expanded: true }),
@@ -105,4 +84,39 @@ test("the health line belongs only to the Detailed style", () => {
   assert.equal(shouldShowHealthLine("compact"), false);
   assert.equal(shouldShowHealthLine("ultra"), false);
   assert.equal(shouldShowHealthLine("live"), false);
+});
+
+test("needs-attention counts only the tier's flagged agents, most recent first", () => {
+  const agents = [
+    agent("a1", { status: "error", requiresAttention: false }),
+    agent("a2", { status: "idle", requiresAttention: true, lastUserMessageAt: "2026-01-01T00:00:00Z" }),
+    agent("a3", { status: "idle", requiresAttention: true, lastUserMessageAt: "2026-01-02T00:00:00Z" }),
+  ];
+  const summary = needsAttentionSummary(agents);
+  assert.equal(summary.count, 2);
+  assert.equal(summary.label, "2 need you");
+  assert.equal(summary.targetAgentId, "a3");
+  assert.equal(summary.icon, "AlertTriangle");
+  assert.deepEqual(longPressNeedsAttentionLine(summary), { kind: "open-card", agentId: "a3" });
+});
+
+test("zero flagged agents is All clear, and a single tap is inert", () => {
+  const clear = needsAttentionSummary([agent("a1", { status: "error", requiresAttention: false })]);
+  assert.equal(clear.count, 0);
+  assert.equal(clear.label, "All clear");
+  assert.equal(clear.icon, "Check");
+  assert.equal(clear.targetAgentId, null);
+  assert.deepEqual(longPressNeedsAttentionLine(clear), { kind: "none" });
+  assert.deepEqual(tapNeedsAttentionLine(), { kind: "none" });
+});
+
+test("needs-attention counts follow the selected tier", () => {
+  const agents = [
+    agent("a1", { workspaceId: "w1", requiresAttention: true }),
+    agent("a2", { workspaceId: "w2", requiresAttention: true }),
+    agent("a3", { workspaceId: "w1", requiresAttention: false }),
+  ];
+  assert.equal(needsAttentionSummary(filterFollowedByTier(agents, "w1", "here")).count, 1);
+  assert.equal(needsAttentionSummary(filterFollowedByTier(agents, "w1", "everywhere")).count, 2);
+  assert.equal(needsAttentionSummary(filterFollowedByTier(agents, "w1", "main", ["a2"])).count, 1);
 });
