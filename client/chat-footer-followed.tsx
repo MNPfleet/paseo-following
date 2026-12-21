@@ -56,6 +56,11 @@ import {
   suggestedSubtitle,
 } from "./to-pill-model";
 import { formatRelativeTime } from "./picker-model";
+import {
+  addTapReducer,
+  DOUBLE_TAP_WINDOW_MS,
+  INITIAL_ADD_TAP,
+} from "./double-tap-add";
 import { getTimelineStore, type PaseoTimelineApi } from "./timeline-store";
 import {
   followingSegmentModel,
@@ -96,6 +101,9 @@ export function FollowedAgentsFooter({
   const [expandedAgentIds, setExpandedAgentIds] = useState<string[]>([]);
   const [compactExpanded, setCompactExpanded] = useState(false);
   const [liveExpanded, setLiveExpanded] = useState(false);
+  const [addTap, setAddTap] = useState(INITIAL_ADD_TAP);
+  const addTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     void Promise.all([
@@ -328,6 +336,43 @@ export function FollowedAgentsFooter({
     [expandedAgentIds, updateExpanded],
   );
 
+  const handleAddTap = useCallback(() => {
+    const pinned = pinnedAgentIds.includes(agentId);
+    const result = addTapReducer(addTap, { type: "tap", at: Date.now(), pinned });
+    setAddTap(result.state);
+    if (result.action.kind === "toggle-pin") {
+      togglePin(agentId, result.action.pinned);
+      if (addTapTimer.current) {
+        clearTimeout(addTapTimer.current);
+        addTapTimer.current = null;
+      }
+      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+      feedbackTimer.current = setTimeout(() => {
+        setAddTap((current) => addTapReducer(current, { type: "feedback-elapsed" }).state);
+      }, 1400);
+      return;
+    }
+    if (result.state.pendingAt !== null) {
+      if (addTapTimer.current) clearTimeout(addTapTimer.current);
+      addTapTimer.current = setTimeout(() => {
+        setAddTap((current) => {
+          const elapsed = addTapReducer(current, { type: "window-elapsed", at: Date.now() });
+          if (elapsed.action.kind === "open-sheet") setSheetOpen(true);
+          return elapsed.state;
+        });
+        addTapTimer.current = null;
+      }, DOUBLE_TAP_WINDOW_MS);
+    }
+  }, [addTap, pinnedAgentIds, agentId, togglePin]);
+
+  useEffect(
+    () => () => {
+      if (addTapTimer.current) clearTimeout(addTapTimer.current);
+      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+    },
+    [],
+  );
+
   if (currentAgent?.background) return null;
 
   return (
@@ -391,7 +436,7 @@ export function FollowedAgentsFooter({
                 </Pressable>
               ) : null}
               <Pressable
-                onPress={() => setSheetOpen((current) => !current)}
+                onPress={handleAddTap}
                 style={{
                   width: 30,
                   height: 30,
@@ -446,7 +491,7 @@ export function FollowedAgentsFooter({
           </View>
           <Pressable
             accessibilityLabel="Add agents"
-            onPress={() => setSheetOpen(true)}
+            onPress={handleAddTap}
             style={{
               width: 24,
               height: 24,
@@ -499,7 +544,7 @@ export function FollowedAgentsFooter({
               ) : null}
               <Pressable
                 accessibilityLabel="Add agents"
-                onPress={() => setSheetOpen(true)}
+                onPress={handleAddTap}
                 style={{
                   marginLeft: 4,
                   width: 26,
@@ -589,7 +634,7 @@ export function FollowedAgentsFooter({
               />
             ))}
             <Pressable
-              onPress={() => setSheetOpen((current) => !current)}
+              onPress={handleAddTap}
               style={{ width: 68, alignItems: "center", gap: 2 }}
             >
               <StatusAvatar
@@ -604,7 +649,13 @@ export function FollowedAgentsFooter({
           </ScrollView>
         </>
       )}
-          {expandedAgentIds.map((expandedAgentId) => (
+          {addTap.feedback ? (
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: textStyles(theme).sizes.small }}>
+          {addTap.feedback === "pinned" ? "Pinned to Main" : "Unpinned"}
+        </Text>
+      ) : null}
+
+      {expandedAgentIds.map((expandedAgentId) => (
             <FollowedAgentCard
               key={expandedAgentId}
               agentId={expandedAgentId}

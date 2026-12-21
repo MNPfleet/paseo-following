@@ -158,7 +158,9 @@ Interactive agent chats get one compact, read-only footer item:
 - **Bounded cards:** card height is capped, the message tail scrolls inside it,
   long text wraps, and the last known content or a skeleton stays in place while
   a tail loads so the composer is not pushed off screen with two cards open.
-- **Add agent** (the `+` chip) opens one **Send to** sheet: a search field, live
+- **Add agent** (the `+` chip): a single tap opens one **Send to** sheet after
+  the double-tap window; a double tap instead pins/unpins the current agent in
+  Main and shows a brief themed confirmation. The sheet has: a search field, live
   **All idle · N** and **Unreachable · N** filters, a Suggested section, and
   collapsible workspace groups. Workspace headers have a select-all checkbox,
   folder icon, name, Here badge, busy count, and chevron; agent rows have a
