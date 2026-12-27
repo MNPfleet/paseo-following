@@ -27,17 +27,9 @@ Several ideas can run in parallel. Each agent keeps its own workspace and contex
 
 ![Following row and agent card in Paseo](assets/interface-card.png)
 
-Illustrative preview with invented data:
+Reference-based reconstruction with fictional data (R2 creative kit drafts; sources in `registry-creative-kit/`):
 
-![Recreated Following row and agent card](assets/ui-preview.png)
-
-Regenerate the preview with the installed Chromium/Chrome binary:
-
-```bash
-chromium --headless=new --no-sandbox --disable-gpu --hide-scrollbars \
-  --force-device-scale-factor=2 --window-size=540,350 \
-  --screenshot=assets/ui-preview.png "file://$PWD/assets/ui-preview.html"
-```
+![Following row and agent card, Skim view](assets/ui-preview.png)
 
 ## Quick start
 

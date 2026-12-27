@@ -49,14 +49,6 @@ paseo plugin ls paseo-following
 
 If an older configuration still uses the previous plugin id, remove or migrate that configuration before reinstalling.
 
-## Regenerate the UI preview
+## UI preview assets
 
-The source is `assets/ui-preview.html`; the captain's real screenshot is `assets/interface-card.png`.
-
-```bash
-chromium --headless=new --no-sandbox --disable-gpu --hide-scrollbars \
-  --force-device-scale-factor=2 --window-size=540,350 \
-  --screenshot=assets/ui-preview.png "file://$PWD/assets/ui-preview.html"
-```
-
-The preview uses invented agents, statuses and message text only.
+`assets/` holds the R2 creative-kit picks. Source SVGs and alternate variants live under `registry-creative-kit/` (`screenshots/`, `creative/`, `icons/`). The preview images use fictional agents, statuses and message text only.
